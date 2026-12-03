@@ -76,7 +76,8 @@ jobs:
             --min-instances 0 --max-instances 3 \
             --cpu 1 --memory 512Mi --concurrency 40 --timeout 30 \
             --set-env-vars "FIREBASE_PROJECT_ID=${PROJECT}" \
-            --add-cloudsql-instances "${PROJECT}:${REGION}:bookok-dev-db" \n            --set-secrets "${SECRETS}" \
+            --add-cloudsql-instances "${PROJECT}:${REGION}:bookok-dev-db" \
+            --set-secrets "${SECRETS}" \
             --quiet
 
       - name: Smoke test
