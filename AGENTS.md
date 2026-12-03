@@ -28,4 +28,8 @@ npm run build -w @bookok/shared   # 공용 패키지 먼저 빌드
 npm run typecheck
 npm test
 npm run dev:api                     # http://localhost:8080/healthz
+npm run dev -w @bookok/web          # http://localhost:3000
+npm run lint -w @bookok/web
+npm run build:web -w @bookok/web    # SSR
+npm run build:app -w @bookok/web    # Capacitor 정적 export (out/)
 ```
