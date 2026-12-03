@@ -194,7 +194,7 @@ App Store·Google Play에서 앱 이름은 사실상 중복할 수 없다. **기
 | 인증 | **Firebase Authentication** (Identity Platform 업그레이드) | Google·Apple 네이티브 로그인 지원(`@capacitor-firebase/authentication`), 카카오는 Identity Platform의 OIDC 공급자로 연결, MAU 5만까지 무료 |
 | API 서버 | **Cloud Run** (`bookok-api-gateway`, Node.js/TypeScript + Hono) | 요청이 없으면 0으로 줄어 비용이 거의 안 듦. 외부 API 키 은닉, 기록·통계 API 제공 |
 | 추천 서버 | **Cloud Run** (`bookok-api` — 조직에 있는 FastAPI 레포를 그대로 배포) | 이미 설계된 추천 계약을 재사용 |
-| 웹 | **Cloud Run** (Next.js standalone 컨테이너) + Cloud CDN(선택) | 서울 리전에서 SSR. 앱은 정적 export로 Capacitor에 번들 |
+| 웹 | **Vercel** (`app.bookok.kr`, 새 프로젝트, Root Directory `apps/web`) | 웹은 랜딩과 기록 열람이 목적이라 키즈와 같은 방식으로 운영. 앱은 정적 export로 Capacitor에 번들. 키즈(`bookok.kr`)와 프로젝트·계정·쿠키를 공유하지 않는다 |
 | DB | **Cloud SQL for PostgreSQL 16** (서울, Enterprise, 가장 작은 인스턴스) | 연·월·카테고리 통계는 SQL `GROUP BY` 한 번이면 끝남. Supabase에서 쓰던 Postgres 경험과 마이그레이션 방식을 그대로 활용 |
 | 비밀값 | **Secret Manager** | YES24·정보나루·AI 키, DB 비밀번호 |
 | 파일 | **Cloud Storage** | 프로필 이미지, 직접 입력한 책 표지, 데이터 내보내기 파일 |
@@ -220,7 +220,7 @@ flowchart LR
   end
 
   subgraph GCP["Google Cloud · asia-northeast3 (Seoul)"]
-    WEBRUN[Cloud Run: web<br/>Next.js SSR]
+    WEBRUN[Vercel: web<br/>app.bookok.kr]
     GW[Cloud Run: api-gateway<br/>Hono · TypeScript]
     REC[Cloud Run: bookok-api<br/>FastAPI 추천]
     SQL[(Cloud SQL<br/>PostgreSQL 16)]
@@ -434,8 +434,9 @@ bookok-app/
 | 워크플로 | 트리거 | 단계 |
 | :--- | :--- | :--- |
 | `ci.yml` | PR | typecheck, lint, 단위 테스트, API 통합 테스트(Postgres 서비스 컨테이너) |
-| `deploy-api.yml` | `main` 푸시(apps/api 변경) | WIF 인증 → 이미지 빌드 → Artifact Registry → `bookok-dev` 배포 → 수동 승인 → `bookok-prod` |
-| `deploy-web.yml` | `main` 푸시(apps/web 변경) | 위와 동일 |
+| `api-image.yml` | PR(apps/api 변경) | API 컨테이너 이미지 빌드 → 실제로 띄워 `/healthz`·`/v1/categories` 확인 (배포·GCP 접근 없음) |
+| `deploy-api.yml` | 수동 실행, 또는 `main` 푸시(변수 `DEPLOY_API_ON_PUSH=true`일 때만) | WIF 인증 → 이미지 빌드 → Artifact Registry → Cloud Run 배포 → `/healthz` 확인. 운영 프로젝트는 `main` 브랜치만 허용하도록 WIF 조건을 좁힌다 |
+| (Vercel) | `main` 푸시(apps/web 변경) | **Actions 없이** Vercel Git 연동이 자동 배포. 키즈 프로젝트와 별개 |
 | `migrate.yml` | 수동 | Cloud SQL Auth Proxy로 Drizzle 마이그레이션 |
 | `ios.yml` / `android.yml` | 태그 `v*` | 키즈의 서명·아카이브 파이프라인을 재사용(번들 ID·프로비저닝만 교체) |
 
