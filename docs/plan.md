@@ -194,7 +194,7 @@ App Store·Google Play에서 앱 이름은 사실상 중복할 수 없다. **기
 | 인증 | **Firebase Authentication** (Identity Platform 업그레이드) | Google·Apple 네이티브 로그인 지원(`@capacitor-firebase/authentication`), 카카오는 Identity Platform의 OIDC 공급자로 연결, MAU 5만까지 무료 |
 | API 서버 | **Cloud Run** (`bookok-api-gateway`, Node.js/TypeScript + Hono) | 요청이 없으면 0으로 줄어 비용이 거의 안 듦. 외부 API 키 은닉, 기록·통계 API 제공 |
 | 추천 서버 | **Cloud Run** (`bookok-api` — 조직에 있는 FastAPI 레포를 그대로 배포) | 이미 설계된 추천 계약을 재사용 |
-| 웹 | **Cloud Run** (Next.js standalone 컨테이너) + Cloud CDN(선택) | 서울 리전에서 SSR. 앱은 정적 export로 Capacitor에 번들 |
+| 웹 | **Cloud Run** (Next.js standalone 컨테이너) + Cloud CDN(선택) | 서울 리전에서 SSR. 앱은 정적 export로 Capacitor에 번들. 현재 웹은 Vercel(§5.3)에서 호스팅 중이며 Cloud Run 이전 여부는 추후 결정 |
 | DB | **Cloud SQL for PostgreSQL 16** (서울, Enterprise, 가장 작은 인스턴스) | 연·월·카테고리 통계는 SQL `GROUP BY` 한 번이면 끝남. Supabase에서 쓰던 Postgres 경험과 마이그레이션 방식을 그대로 활용 |
 | 비밀값 | **Secret Manager** | YES24·정보나루·AI 키, DB 비밀번호 |
 | 파일 | **Cloud Storage** | 프로필 이미지, 직접 입력한 책 표지, 데이터 내보내기 파일 |
@@ -252,11 +252,14 @@ flowchart LR
 ### 5.3 프로젝트·환경 구성
 | GCP 프로젝트 | 용도 | 비고 |
 | :--- | :--- | :--- |
-| `bookok-dev` | 개발·QA | Cloud SQL 가장 작은 인스턴스, 야간 중지 스케줄 |
-| `bookok-prod` | 운영 | 자동 백업 7일, 시점 복구(PITR) 활성 |
+| `bookok-491905` (실제 dev ID) | 개발·QA | Cloud SQL `bookok-dev-db` (PostgreSQL 16, db-f1-micro, 매일 03:00 KST 백업, 삭제 보호 ON, 승인 네트워크 없음·커넥터 접속) |
+| `bookok-prod` | 운영 (예정) | 자동 백업 7일, 시점 복구(PITR) 활성 |
 
+- dev 프로젝트 ID는 초안의 `bookok-dev`가 아닌 `bookok-491905`를 쓴다 (생성 후 변경 불가). 상세와 TODO는 `infra/README.md` 참고.
 - 두 프로젝트 모두 Firebase 프로젝트로 연결(Firebase 앱: iOS·Android·Web 각 1개).
-- 결제 계정에 **예산 알림** 설정: 월 3만 원 / 5만 원 / 10만 원 단계별 알림.
+- 결제 계정에 **예산 알림** 설정: 월 3만 원 / 5만 원 / 10만 원 단계별 알림. (현재 미설정)
+- 현황 미완료: `apps/api/migrations/0001` dev DB 미적용, 예산 알림 미설정, 결제 크레딧 잔액은 콘솔에서만 확인 가능.
+- 웹 호스팅: Vercel 프로젝트 `bookok-reader` (Hobby), 도메인 `app.bookok.kr`. Cloudflare DNS `A app 76.76.21.21` (DNS only) 설정 필요.
 - 기존 키즈의 Google 로그인 OAuth 클라이언트(GCP 프로젝트 `54141143854`)와는 **분리** 한다.
 
 ### 5.4 인증 흐름
@@ -434,10 +437,12 @@ bookok-app/
 | 워크플로 | 트리거 | 단계 |
 | :--- | :--- | :--- |
 | `ci.yml` | PR | typecheck, lint, 단위 테스트, API 통합 테스트(Postgres 서비스 컨테이너) |
-| `deploy-api.yml` | `main` 푸시(apps/api 변경) | WIF 인증 → 이미지 빌드 → Artifact Registry → `bookok-dev` 배포 → 수동 승인 → `bookok-prod` |
-| `deploy-web.yml` | `main` 푸시(apps/web 변경) | 위와 동일 |
+| `deploy-api.yml` | `main` 푸시(apps/api 변경) | WIF 인증 → 이미지 빌드 → Artifact Registry → `bookok-491905`(dev) 배포 → 수동 승인 → `bookok-prod` · **TODO**: `--add-cloudsql-instances bookok-491905:asia-northeast3:bookok-dev-db`, `--set-secrets DATABASE_URL=DATABASE_URL:latest` 추가 |
+| `deploy-web.yml` | `main` 푸시(apps/web 변경) | 위와 동일. **TODO**: 웹은 Vercel 호스팅. GitHub 자동 배포는 Hobby 플랜에서 private 조직 레포에 불가 → Vercel CLI 배포 또는 Vercel 토큰 기반 Actions 워크플로(미추가) |
 | `migrate.yml` | 수동 | Cloud SQL Auth Proxy로 Drizzle 마이그레이션 |
 | `ios.yml` / `android.yml` | 태그 `v*` | 키즈의 서명·아카이브 파이프라인을 재사용(번들 ID·프로비저닝만 교체) |
+
+- 배포 워크플로는 저장소 **Variables**(시크릿 아님)에서 `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_RUNTIME_SERVICE_ACCOUNT`를 읽는다 (2026-12-03 등록).
 
 ---
 

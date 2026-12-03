@@ -62,5 +62,8 @@ export async function apiFetch<T>(path: string, init: ApiFetchInit = {}): Promis
         }
         throw new ApiError(message, res.status);
     }
-    return (await res.json()) as T;
+    // 204 등 본문 없는 성공 응답(삭제 API)도 허용한다.
+    if (res.status === 204) return undefined as T;
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
 }
