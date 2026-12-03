@@ -61,6 +61,13 @@ jobs:
         # 공개 호출을 허용한다(앱이 직접 호출). 로그인이 필요한 API는 서버가 Firebase ID 토큰을 검증해 막는다.
         # 시크릿 값은 Secret Manager에서 런타임 서비스 계정이 직접 읽는다. (DATABASE_URL 은 Cloud SQL 연결 후 추가)
         run: |
+          # 값이 아직 없는 시크릿은 연결하지 않는다(없는 버전을 참조하면 배포가 실패한다).
+          SECRETS="DATABASE_URL=DATABASE_URL:latest"
+          if [ -n "$(gcloud secrets versions list YES24_API_KEY --project "${PROJECT}" --filter='state=enabled' --limit=1 --format='value(name)')" ]; then
+            SECRETS="${SECRETS},YES24_API_KEY=YES24_API_KEY:latest"
+          else
+            echo "::warning::YES24_API_KEY has no enabled version; /v1/books will answer 503"
+          fi
           gcloud run deploy "${SERVICE}" \
             --image "${IMAGE}" \
             --project "${PROJECT}" --region "${REGION}" \
@@ -69,7 +76,7 @@ jobs:
             --min-instances 0 --max-instances 3 \
             --cpu 1 --memory 512Mi --concurrency 40 --timeout 30 \
             --set-env-vars "FIREBASE_PROJECT_ID=${PROJECT}" \
-            --set-secrets "YES24_API_KEY=YES24_API_KEY:latest" \
+            --add-cloudsql-instances "${PROJECT}:${REGION}:bookok-dev-db"             --set-secrets "${SECRETS}" \
             --quiet
 
       - name: Smoke test
