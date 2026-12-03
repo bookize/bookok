@@ -17,3 +17,5 @@ infra/**/*.tfvars
 service-account*.json
 .vercel
 *.tsbuildinfo
+.vercel
+.env*.local

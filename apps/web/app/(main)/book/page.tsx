@@ -3,7 +3,6 @@
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { BookMarked, ChevronLeft, ChevronDown, SearchX } from "lucide-react";
-import { toast } from "sonner";
 import { getBook } from "@shared/api/books";
 import { ApiError } from "@shared/api/client";
 import { toBook } from "@shared/lib/book-mapper";
@@ -12,6 +11,9 @@ import type { Book } from "@shared/types";
 import BookRating from "@shared/ui/BookRating";
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
+import { useAuth } from "@features/auth/AuthContext";
+import { useLoginModal } from "@features/auth/LoginModalContext";
+import RecordSheet from "@features/records/RecordSheet";
 import Yes24PurchaseButton from "@features/books/Yes24PurchaseButton";
 import Yes24Attribution from "@features/books/Yes24Attribution";
 
@@ -31,6 +33,9 @@ function BookDetail() {
     const [loading, setLoading] = useState(!!isbn);
     const [error, setError] = useState<string | null>(null);
     const [tocOpen, setTocOpen] = useState(false);
+    const [recordOpen, setRecordOpen] = useState(false);
+    const { user, isInitialized } = useAuth();
+    const { openLoginModal } = useLoginModal();
 
     useEffect(() => {
         if (!isbn) return;
@@ -115,10 +120,9 @@ function BookDetail() {
                     </div>
 
                     <div className="relative mt-6 flex flex-col gap-3">
-                        {/* TODO(P2): 기록 바텀시트(읽은 날짜·평점·서평)를 열고 저장 */}
                         <button
                             type="button"
-                            onClick={() => toast.info("독서 기록은 곧 열려요!")}
+                            onClick={() => (user ? setRecordOpen(true) : isInitialized ? openLoginModal() : undefined)}
                             className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] text-[15px] font-bold text-white shadow-lg shadow-green-100 active:scale-[0.99] transition-transform"
                         >
                             <BookMarked size={18} />
@@ -146,6 +150,11 @@ function BookDetail() {
                 )}
 
                 <div className="px-5"><Yes24Attribution className="mt-4" /></div>
+                <RecordSheet
+                    open={recordOpen}
+                    onClose={() => setRecordOpen(false)}
+                    book={{ isbn13: book.isbn13, title: book.title, author: book.author, coverUrl: book.coverUrl, categoryCode: book.categoryCode }}
+                />
             </main>
         </>
     );

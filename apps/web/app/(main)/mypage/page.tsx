@@ -2,20 +2,45 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, UserRound } from "lucide-react";
+import { LogOut, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import Header from "@widgets/layout/Header";
+import { ApiError } from "@shared/api/client";
+import { deleteAccount } from "@shared/api/records";
+import ConfirmDialog from "@shared/ui/ConfirmDialog";
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
 
-// TODO(P2/P4): 닉네임 수정, 연간 목표, 데이터 내보내기, 계정 삭제(스토어 필수) — docs/plan.md §3.1
+// TODO(P2/P4): 닉네임 수정, 연간 목표, 데이터 내보내기 — docs/plan.md §3.1
 export default function MyPage() {
     const router = useRouter();
     const { user, isInitialized, signOut } = useAuth();
     const { openLoginModal } = useLoginModal();
     const [busy, setBusy] = useState(false);
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const onDeleteAccount = async () => {
+        if (deleting) return;
+        setDeleting(true);
+        try {
+            await deleteAccount();
+        } catch (err) {
+            toast.error(err instanceof ApiError ? err.message : "계정을 삭제하지 못했어요. 다시 시도해주세요.");
+            setDeleting(false);
+            return;
+        }
+        // 서버 데이터는 이미 삭제됐다. 로그아웃이 실패해도 홈으로 보낸다.
+        try {
+            await signOut();
+        } catch {
+            /* 토큰은 서버에서 이미 무효 */
+        }
+        toast.success("계정과 모든 기록을 삭제했어요.");
+        router.replace("/");
+    };
 
     const onSignOut = async () => {
         if (busy) return;
@@ -64,6 +89,25 @@ export default function MyPage() {
                             <LogOut size={18} />
                             {busy ? "로그아웃 중..." : "로그아웃"}
                         </button>
+
+                        <button
+                            type="button"
+                            onClick={() => setDeleteOpen(true)}
+                            className="mt-3 flex h-11 w-full items-center justify-center gap-2 text-sm font-semibold text-gray-400 hover:text-[#DC2626] transition-colors"
+                        >
+                            <Trash2 size={16} />
+                            계정 삭제
+                        </button>
+                        <ConfirmDialog
+                            open={deleteOpen}
+                            title="계정을 삭제할까요?"
+                            description={"계정과 모든 독서 기록·서평이 영구적으로 삭제되며 되돌릴 수 없어요."}
+                            confirmLabel="삭제하기"
+                            destructive
+                            busy={deleting}
+                            onConfirm={onDeleteAccount}
+                            onCancel={() => setDeleteOpen(false)}
+                        />
                     </>
                 )}
             </main>

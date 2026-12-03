@@ -10,6 +10,20 @@ export function getPool(): pg.Pool {
   return pool;
 }
 
+/** 라우트가 쓰는 최소 쿼리 인터페이스. 테스트에서는 PGlite로 바꿔 끼운다. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type Row = Record<string, any>;
+export interface Queryable {
+  query<R extends Row = Row>(text: string, params?: unknown[]): Promise<{ rows: R[] }>;
+}
+
+export interface Db {
+  /** 사용자 범위가 아닌 쿼리(users 테이블 등). 사용자 데이터에는 쓰지 않는다. */
+  query: Queryable["query"];
+  /** 사용자 범위 트랜잭션 (app.user_id 설정 → RLS) */
+  withUser<T>(userId: string, fn: (c: Queryable) => Promise<T>): Promise<T>;
+}
+
 /**
  * 사용자 범위 트랜잭션. RLS 정책이 읽는 app.user_id 를 트랜잭션 로컬로 설정한다.
  * 모든 사용자 데이터 쿼리는 반드시 이 함수를 통해 실행한다.
@@ -28,4 +42,24 @@ export async function withUser<T>(userId: string, fn: (c: pg.PoolClient) => Prom
   } finally {
     client.release();
   }
+}
+
+function asQueryable(c: pg.Pool | pg.PoolClient): Queryable {
+  return {
+    query: async <R extends Row>(text: string, params?: unknown[]) => {
+      const res = await c.query(text, params as unknown[]);
+      return { rows: res.rows as R[] };
+    },
+  };
+}
+
+/** 운영용 Db (Cloud SQL). 첫 쿼리 때 풀을 만든다. */
+export const pgDb: Db = {
+  query: (text, params) => asQueryable(getPool()).query(text, params),
+  withUser: (userId, fn) => withUser(userId, (client) => fn(asQueryable(client))),
+};
+
+/** Postgres 오류 코드 (unique_violation 등) */
+export function pgErrorCode(err: unknown): string | undefined {
+  return typeof err === "object" && err !== null && "code" in err ? String((err as { code: unknown }).code) : undefined;
 }

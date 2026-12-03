@@ -57,7 +57,7 @@ export function booksRoutes(getClient: () => Yes24Client = defaultClient) {
   return r;
 }
 
-async function upstream<T>(fn: () => Promise<T>): Promise<T> {
+export async function upstream<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (err) {
@@ -68,7 +68,7 @@ async function upstream<T>(fn: () => Promise<T>): Promise<T> {
 }
 
 let client: Yes24Client | null = null;
-function defaultClient(): Yes24Client {
+export function defaultClient(): Yes24Client {
   if (!env.yes24ApiKey) throw new HTTPException(503, { message: "도서 검색이 아직 설정되지 않았습니다." });
   client ??= createYes24Client({ apiKey: env.yes24ApiKey });
   return client;

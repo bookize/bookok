@@ -1,0 +1,59 @@
+import { z } from "zod";
+import { CATEGORY_CODES } from "./categories.js";
+
+/** 기록 + 책 요약 (목록/상세 응답 한 항목). category는 category_override ?? books.category_code */
+export const recordItemSchema = z.object({
+  id: z.string().uuid(),
+  readDate: z.string(), // YYYY-MM-DD (KST)
+  rating: z.number(),
+  review: z.string().nullable(),
+  category: z.enum(CATEGORY_CODES),
+  categoryOverride: z.enum(CATEGORY_CODES).nullable(),
+  createdAt: z.string(),
+  book: z.object({
+    id: z.string().uuid(),
+    isbn13: z.string().nullable(),
+    title: z.string(),
+    authors: z.array(z.string()),
+    publisher: z.string().nullable(),
+    coverUrl: z.string().nullable(),
+    pageCount: z.number().nullable(),
+  }),
+});
+export type RecordItem = z.infer<typeof recordItemSchema>;
+
+/** GET /v1/records 쿼리. year/month로 기간, category로 필터. 커서는 "readDate|id" 불투명 문자열 */
+export const listRecordsQuerySchema = z.object({
+  year: z.coerce.number().int().min(1900).max(2100).optional(),
+  month: z.coerce.number().int().min(1).max(12).optional(),
+  category: z.enum(CATEGORY_CODES).optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  cursor: z.string().max(100).optional(),
+});
+export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
+
+export const listRecordsResponseSchema = z.object({
+  items: z.array(recordItemSchema),
+  nextCursor: z.string().nullable(),
+});
+export type ListRecordsResponse = z.infer<typeof listRecordsResponseSchema>;
+
+/** POST /v1/records 본문: 기존 createRecordSchema(bookId) 대신 isbn13으로 책을 지정(없으면 서버가 YES24에서 가져와 books에 upsert) */
+export const createRecordByIsbnSchema = z.object({
+  isbn13: z.string().regex(/^\d{13}$/),
+});
+
+/** GET /v1/stats 응답 */
+export const statsResponseSchema = z.object({
+  period: z.object({ period: z.enum(["all", "year", "month"]), year: z.number().optional(), month: z.number().optional() }),
+  totalCount: z.number(),
+  avgRating: z.number().nullable(), // 소수 1자리
+  totalPages: z.number(), // page_count 있는 책만 합산
+  /** period=year → 12개월(월별), period=month → 해당 월 일수(일별), period=all → 연도별 */
+  buckets: z.array(z.object({ key: z.string(), count: z.number() })),
+  byCategory: z.array(z.object({ category: z.enum(CATEGORY_CODES), count: z.number(), ratio: z.number() })), // count desc
+  ratingDistribution: z.array(z.object({ rating: z.number(), count: z.number() })), // 0.5~5.0 10칸 전부
+  /** 기록이 있는 연도 목록(내림차순) — 연 선택 UI용 */
+  availableYears: z.array(z.number()),
+});
+export type StatsResponse = z.infer<typeof statsResponseSchema>;

@@ -4,7 +4,11 @@ import { HTTPException } from "hono/http-exception";
 import { CATEGORIES } from "@bookok/shared";
 import { env } from "./lib/env.js";
 import { requireAuth, type AuthVars } from "./middleware/auth.js";
+import { pgDb } from "./lib/db.js";
 import { booksRoutes } from "./routes/books.js";
+import { meRoutes } from "./routes/me.js";
+import { recordsRoutes } from "./routes/records.js";
+import { statsRoutes } from "./routes/stats.js";
 
 export const app = new Hono<{ Variables: AuthVars }>();
 
@@ -19,11 +23,13 @@ v1.get("/categories", (c) => c.json({ items: CATEGORIES }));
 v1.route("/books", booksRoutes());
 
 // 인증 필요
+// Hono의 "/x/*" 는 "/x" 자체도 포함한다 (app.test.ts 에서 확인)
 v1.use("/records/*", requireAuth);
 v1.use("/stats/*", requireAuth);
-v1.get("/me", requireAuth, (c) => c.json({ firebaseUid: c.get("firebaseUid"), provider: c.get("authProvider") }));
-
-// TODO(P2): records, stats 라우트 — docs/plan.md §7
+v1.use("/me/*", requireAuth);
+v1.route("/records", recordsRoutes({ db: pgDb }));
+v1.route("/stats", statsRoutes({ db: pgDb }));
+v1.route("/me", meRoutes({ db: pgDb }));
 
 app.route("/v1", v1);
 

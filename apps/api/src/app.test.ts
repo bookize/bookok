@@ -27,3 +27,17 @@ test("토큰 없이 /v1/me 는 401", async () => {
   const res = await app.request("/v1/me");
   assert.equal(res.status, 401);
 });
+
+test("토큰 없이 사용자 데이터 라우트는 모두 401 (경로 루트 포함)", async () => {
+  for (const [method, path] of [
+    ["GET", "/v1/records"],
+    ["POST", "/v1/records"],
+    ["GET", "/v1/records/00000000-0000-0000-0000-000000000000"],
+    ["GET", "/v1/stats"],
+    ["GET", "/v1/stats?period=year&year=2026"],
+    ["DELETE", "/v1/me"],
+  ] as const) {
+    const res = await app.request(path, { method });
+    assert.equal(res.status, 401, `${method} ${path}`);
+  }
+});
