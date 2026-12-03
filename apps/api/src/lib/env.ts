@@ -5,7 +5,7 @@ export const env = {
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID ?? "",
   /** 예: postgres://user:pass@/bookok?host=/cloudsql/PROJECT:asia-northeast3:bookok-db */
   databaseUrl: process.env.DATABASE_URL ?? "",
-  corsOrigins: (process.env.CORS_ORIGINS ?? "capacitor://localhost,https://localhost,http://localhost:3000")
+  corsOrigins: (process.env.CORS_ORIGINS ?? "capacitor://localhost,https://localhost,http://localhost:3000,https://app.bookok.kr")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),

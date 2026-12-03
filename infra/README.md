@@ -28,3 +28,18 @@
 ## 3. 하지 않는 것
 - 서비스 계정 **키 파일(JSON) 발급 금지.** 배포는 WIF, 런타임은 Cloud Run 서비스 계정을 쓴다.
 - `*.tfstate`, `*.tfvars`는 커밋하지 않는다 (`.gitignore` 처리됨). Terraform state는 GCS 버킷에 둔다.
+
+## 4. 도메인 구조
+| 주소 | 대상 |
+| :--- | :--- |
+| `bookok.kr`, `www.bookok.kr` | 북콕 키즈 (Vercel, **변경 금지** — 설치된 키즈 앱이 `www.bookok.kr`을 서버 주소로 사용) |
+| `app.bookok.kr` | 북콕 웹 (Vercel 새 프로젝트, Root Directory `apps/web`) |
+| `api.bookok.kr` | 북콕 API (선택. 기본은 Cloud Run `run.app` 주소) |
+
+DNS는 Cloudflare. 새 레코드만 추가하고 기존 `@`, `www`는 건드리지 않는다. 쿠키는 `Domain=.bookok.kr`로 설정하지 않는다.
+
+## 5. API 배포 (GitHub Actions → Cloud Run)
+1. GitHub 저장소 변수(Settings > Secrets and variables > Actions > Variables) 등록: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_RUNTIME_SERVICE_ACCOUNT` (값은 `bootstrap-gcp.ps1` 출력)
+2. Secret Manager의 `YES24_API_KEY` 값 입력
+3. Actions > **Deploy API** > Run workflow (첫 배포 = 공개 승인)
+4. 이후 `main` 푸시마다 자동 배포하려면 변수 `DEPLOY_API_ON_PUSH=true` 추가
