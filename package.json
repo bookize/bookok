@@ -1,0 +1,11 @@
+{
+  "name": "bookok-app",
+  "private": true,
+  "workspaces": ["packages/*", "apps/*"],
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "dev:api": "npm run dev -w @bookok/api"
+  },
+  "engines": { "node": ">=22" }
+}
