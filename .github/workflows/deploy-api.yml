@@ -84,9 +84,10 @@ jobs:
         run: |
           URL="$(gcloud run services describe "${SERVICE}" --project "${PROJECT}" --region "${REGION}" --format='value(status.url)')"
           echo "Service URL: ${URL}" | tee -a "$GITHUB_STEP_SUMMARY"
+          # 주의: Cloud Run(run.app)은 /healthz 경로를 프런트엔드에서 가로채 404를 돌려준다. 앱 경로로 확인한다.
           for i in 1 2 3 4 5; do
-            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}/healthz" || true)"
-            [ "${code}" = "200" ] && { echo "healthz OK"; exit 0; }
+            code="$(curl -s -o /dev/null -w '%{http_code}' "${URL}/v1/categories" || true)"
+            [ "${code}" = "200" ] && { echo "smoke OK"; exit 0; }
             sleep 5
           done
-          echo "healthz failed (last status ${code})"; exit 1
+          echo "smoke test failed (last status ${code})"; exit 1
