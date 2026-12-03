@@ -1,0 +1,157 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #1a1a1a;
+  --safe-area-top: env(safe-area-inset-top, 0px);
+  --safe-area-bottom: env(safe-area-inset-bottom, 0px);
+
+  /* Pretendard 기반 폰트 스택 */
+  --font-pretendard: 'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-pretendard);
+  --spacing-safe-top: var(--safe-area-top);
+  --spacing-safe-bottom: var(--safe-area-bottom);
+
+  /* Bookok Custom Gray Tokens */
+  --color-gray-55: #f6f7f8;
+  --color-gray-150: #ededed;
+}
+
+/* Dark mode intentionally disabled — all components use light theme only */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: auto;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-pretendard);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: auto;
+  /* Pretendard 기반 자간 최적화 */
+  letter-spacing: -0.01em;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+
+/* Korean typography optimizations */
+h1, h2, h3, h4, h5, h6 {
+  word-break: keep-all;
+  letter-spacing: -0.02em;
+}
+
+/* Safe area padding utility for iOS notch/home bar */
+.pb-safe {
+  padding-bottom: var(--safe-area-bottom);
+}
+
+.pb-mobile-nav {
+  padding-bottom: calc(4.75rem + var(--safe-area-bottom));
+}
+
+.mb-safe {
+  margin-bottom: var(--safe-area-bottom);
+}
+
+.pt-safe {
+  padding-top: var(--safe-area-top);
+}
+
+.mt-safe {
+  margin-top: var(--safe-area-top);
+}
+
+/* Scrollbar hide utility */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Smooth scroll for anchor links */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Focus ring standardization */
+:focus-visible {
+  outline: 2px solid #2E5A44;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Custom Splash Screen Animations */
+@keyframes splashLogo {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+
+.animate-splash-logo {
+  animation: splashLogo 1200ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* 스플래시 v2: 캐릭터 등장 → 둥실 → 로고·슬로건 순서로 올라옴 → 로딩 점. 기본 스타일이 최종 상태라 애니메이션을 꺼도 완성된 화면이다. */
+@keyframes splashCharIn {
+  0% { opacity: 0; transform: translateY(28px) scale(0.86); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes splashFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes splashRise {
+  0% { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes splashTwinkle {
+  0%, 100% { opacity: 0.35; transform: scale(0.7) rotate(0deg); }
+  50% { opacity: 1; transform: scale(1) rotate(18deg); }
+}
+@keyframes splashDot {
+  0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+  40% { transform: translateY(-6px); opacity: 1; }
+}
+
+/* 로고·글자의 은은한 입체감: 1px씩 어두워지는 압출(두께) + 부드러운 바닥 그림자. 투명 PNG와 글자 모두 filter로 같은 방식. */
+.splash-3d {
+  filter: drop-shadow(0 0.5px 0 #00a043) drop-shadow(0 1px 0 #008c3a) drop-shadow(0 1.5px 0 #007a33) drop-shadow(0 4px 5px rgba(0, 90, 40, 0.2));
+}
+
+.splash-char-in { animation: splashCharIn 800ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.splash-float { animation: splashFloat 3200ms ease-in-out 800ms infinite; }
+.splash-rise-1 { animation: splashRise 700ms cubic-bezier(0.16, 1, 0.3, 1) 450ms backwards; }
+.splash-rise-2 { animation: splashRise 700ms cubic-bezier(0.16, 1, 0.3, 1) 650ms backwards; }
+.splash-twinkle { animation: splashTwinkle 1800ms ease-in-out infinite; }
+.splash-dot { animation: splashDot 1100ms ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-char-in, .splash-float, .splash-rise-1, .splash-rise-2, .splash-twinkle, .splash-dot { animation: none; }
+}
+

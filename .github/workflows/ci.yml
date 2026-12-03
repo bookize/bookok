@@ -25,6 +25,12 @@ jobs:
       - run: npm run build -w @bookok/shared
       - run: npm run typecheck
       - run: npm test
+      - name: Web lint
+        run: npm run lint -w @bookok/web
+      - name: Web build (SSR)
+        run: npm run build:web -w @bookok/web
+      - name: App build (Capacitor static export)
+        run: npm run build:app -w @bookok/web
       - name: Apply DB migrations (Postgres 16, Cloud SQL 과 같은 메이저 버전)
         env:
           PGPASSWORD: postgres

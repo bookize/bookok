@@ -1,0 +1,47 @@
+{
+  "name": "@bookok/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --turbopack",
+    "build": "cross-env NEXT_DISABLE_TURBOPACK=1 next build",
+    "build:web": "cross-env NEXT_DISABLE_TURBOPACK=1 next build",
+    "build:app": "cross-env NEXT_DISABLE_TURBOPACK=1 BUILD_TARGET=capacitor next build",
+    "cap:sync": "cap sync",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@bookok/shared": "0.0.0",
+    "@capacitor-firebase/authentication": "^8.7.0",
+    "@capacitor/android": "^8.3.3",
+    "@capacitor/app": "^8.1.1",
+    "@capacitor/browser": "^8.0.4",
+    "@capacitor/core": "^8.3.3",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.3.3",
+    "@capacitor/keyboard": "^8.0.5",
+    "@capacitor/network": "^8.0.1",
+    "@capacitor/share": "8.0.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "firebase": "^12.6.0",
+    "lucide-react": "^0.562.0",
+    "next": "^16.3.0",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "sonner": "^2.0.7"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.3.3",
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "cross-env": "^10.1.0",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.1",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}
