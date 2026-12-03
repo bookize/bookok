@@ -2,6 +2,13 @@
 
 > 상태 (2026-12-03): **dev 구성 진행 중.** Cloud SQL, Secret Manager, 서비스 계정, GitHub Variables는 dev에 구성됨. 미완료 항목은 §4 참고. 이후 Terraform으로 옮긴다.
 
+## 0. 스크립트로 한 번에
+```powershell
+./infra/bootstrap-gcp.ps1 -ProjectId <프로젝트 ID>   # 여러 번 실행해도 안전, Cloud SQL은 만들지 않음
+```
+API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항목, GitHub Actions 연결(WIF)을 만든다.
+출력되는 값은 GitHub **Repository variables**(비밀 아님)로 등록한다: `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_RUNTIME_SERVICE_ACCOUNT`.
+
 ## 1. 프로젝트
 | 프로젝트 ID | 용도 |
 | :--- | :--- |
@@ -24,7 +31,7 @@
 - [ ] 서비스 계정
   - `api-gateway@` : Cloud SQL Client, `DATABASE_URL` Accessor (dev 부여 완료)
   - `deployer@` : Cloud Run Admin, Artifact Registry Writer, `api-gateway@`에 대한 Service Account User
-- [ ] GitHub Actions용 Workload Identity Federation (풀 `github`, 공급자 조건 `assertion.repository == 'bookok-e/bookok-app'`) → `deployer@`
+- [x] GitHub Actions용 Workload Identity Federation (풀 `github`, 공급자 조건 `assertion.repository == 'bookok-e/bookok-app'`) → `deployer@`
 - [ ] Cloud Run 서비스 `api` (Cloud SQL 연결, min-instances 0)
   - 배포 시 `--add-cloudsql-instances bookok-491905:asia-northeast3:bookok-dev-db`, `--set-secrets DATABASE_URL=DATABASE_URL:latest` 필요 → `deploy-api.yml` 수정 TODO (워크플로는 아직 미수정)
 
@@ -58,3 +65,18 @@
 - 서비스 계정 **키 파일(JSON) 발급 금지.** 배포는 WIF, 런타임은 Cloud Run 서비스 계정을 쓴다.
 - `*.tfstate`, `*.tfvars`는 커밋하지 않는다 (`.gitignore` 처리됨). Terraform state는 GCS 버킷에 둔다.
 - 비밀번호·API 키·`DATABASE_URL` 값을 문서, 이슈, 로그에 적지 않는다.
+
+## 6. 도메인 구조
+| 주소 | 대상 |
+| :--- | :--- |
+| `bookok.kr`, `www.bookok.kr` | 북콕 키즈 (Vercel, **변경 금지** — 설치된 키즈 앱이 `www.bookok.kr`을 서버 주소로 사용) |
+| `app.bookok.kr` | 북콕 웹 (Vercel 새 프로젝트, Root Directory `apps/web`) |
+| `api.bookok.kr` | 북콕 API (선택. 기본은 Cloud Run `run.app` 주소) |
+
+DNS는 Cloudflare. 새 레코드만 추가하고 기존 `@`, `www`는 건드리지 않는다. 쿠키는 `Domain=.bookok.kr`로 설정하지 않는다.
+
+## 7. API 배포 (GitHub Actions → Cloud Run)
+1. GitHub 저장소 변수 5개 — 2026-12-03 등록 완료
+2. Secret Manager의 `YES24_API_KEY` 값 입력 (값이 없으면 워크플로가 연결을 생략하고 /v1/books 는 503)
+3. Actions > **Deploy API** > Run workflow (첫 배포 = 공개 승인)
+4. 이후 `main` 푸시마다 자동 배포하려면 변수 `DEPLOY_API_ON_PUSH=true` 추가

@@ -9,7 +9,7 @@ export const env = {
   yes24ApiKey: process.env.YES24_API_KEY ?? "",
   /** 홈 베스트셀러/신간에 쓰는 YES24 카테고리 ID. 실제 키로 확인한 뒤 조정한다. */
   yes24HomeCategory: process.env.YES24_HOME_CATEGORY ?? "001001",
-  corsOrigins: (process.env.CORS_ORIGINS ?? "capacitor://localhost,https://localhost,http://localhost:3000")
+  corsOrigins: (process.env.CORS_ORIGINS ?? "capacitor://localhost,https://localhost,http://localhost:3000,https://app.bookok.kr")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean),

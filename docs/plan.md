@@ -220,7 +220,7 @@ flowchart LR
   end
 
   subgraph GCP["Google Cloud · asia-northeast3 (Seoul)"]
-    WEBRUN[Cloud Run: web<br/>Next.js SSR]
+    WEBRUN[Vercel: web<br/>app.bookok.kr]
     GW[Cloud Run: api-gateway<br/>Hono · TypeScript]
     REC[Cloud Run: bookok-api<br/>FastAPI 추천]
     SQL[(Cloud SQL<br/>PostgreSQL 16)]
@@ -437,7 +437,8 @@ bookok-app/
 | 워크플로 | 트리거 | 단계 |
 | :--- | :--- | :--- |
 | `ci.yml` | PR | typecheck, lint, 단위 테스트, API 통합 테스트(Postgres 서비스 컨테이너) |
-| `deploy-api.yml` | `main` 푸시(apps/api 변경) | WIF 인증 → 이미지 빌드 → Artifact Registry → `bookok-491905`(dev) 배포 → 수동 승인 → `bookok-prod` · **TODO**: `--add-cloudsql-instances bookok-491905:asia-northeast3:bookok-dev-db`, `--set-secrets DATABASE_URL=DATABASE_URL:latest` 추가 |
+| `api-image.yml` | PR(apps/api 변경) | API 컨테이너 이미지 빌드 → 실제로 띄워 `/healthz`·`/v1/categories` 확인 (배포·GCP 접근 없음) |
+| `deploy-api.yml` | 수동 실행, 또는 `main` 푸시(변수 `DEPLOY_API_ON_PUSH=true`일 때만) | WIF 인증 → 이미지 빌드 → Artifact Registry → Cloud Run 배포 → `/healthz` 확인. 운영 프로젝트는 `main` 브랜치만 허용하도록 WIF 조건을 좁힌다 |
 | `deploy-web.yml` | `main` 푸시(apps/web 변경) | 위와 동일. **TODO**: 웹은 Vercel 호스팅. GitHub 자동 배포는 Hobby 플랜에서 private 조직 레포에 불가 → Vercel CLI 배포 또는 Vercel 토큰 기반 Actions 워크플로(미추가) |
 | `migrate.yml` | 수동 | Cloud SQL Auth Proxy로 Drizzle 마이그레이션 |
 | `ios.yml` / `android.yml` | 태그 `v*` | 키즈의 서명·아카이브 파이프라인을 재사용(번들 ID·프로비저닝만 교체) |

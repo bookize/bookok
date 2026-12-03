@@ -15,6 +15,7 @@ infra/**/*.tfvars
 # GCP credentials (never commit)
 *-sa.json
 service-account*.json
+.vercel
 *.tsbuildinfo
 .vercel
 .env*.local
