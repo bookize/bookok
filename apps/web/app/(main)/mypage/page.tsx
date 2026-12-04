@@ -6,6 +6,7 @@ import { LogOut, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
+import KidsShortcutCard from "@features/kids-link/KidsShortcutCard";
 import Header from "@widgets/layout/Header";
 import { ApiError } from "@shared/api/client";
 import { deleteAccount } from "@shared/api/records";
@@ -62,13 +63,16 @@ export default function MyPage() {
                 {!isInitialized ? (
                     <SkeletonLoader count={1} />
                 ) : !user ? (
-                    <EmptyState
-                        icon={UserRound}
-                        title="로그인이 필요해요"
-                        description={"로그인하면 읽은 책을 기록하고\n독서 통계를 볼 수 있어요."}
-                        actionLabel="로그인하기"
-                        onAction={openLoginModal}
-                    />
+                    <>
+                        <EmptyState
+                            icon={UserRound}
+                            title="로그인이 필요해요"
+                            description={"로그인하면 읽은 책을 기록하고\n독서 통계를 볼 수 있어요."}
+                            actionLabel="로그인하기"
+                            onAction={openLoginModal}
+                        />
+                        <KidsShortcutCard className="mt-6" />
+                    </>
                 ) : (
                     <>
                         <section className="flex items-center gap-4 rounded-[28px] border border-gray-100 bg-white p-5 shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
@@ -81,10 +85,12 @@ export default function MyPage() {
                             </div>
                         </section>
 
+                        <KidsShortcutCard className="mt-6" />
+
                         <button
                             onClick={onSignOut}
                             disabled={busy}
-                            className="mt-6 flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white py-3.5 text-sm font-bold text-gray-500 hover:text-red-500 transition-colors disabled:opacity-50"
+                            className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white py-3.5 text-sm font-bold text-gray-500 hover:text-red-500 transition-colors disabled:opacity-50"
                         >
                             <LogOut size={18} />
                             {busy ? "로그아웃 중..." : "로그아웃"}
