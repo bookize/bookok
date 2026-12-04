@@ -5,7 +5,7 @@ import { Browser } from "@capacitor/browser";
 import { Capacitor } from "@capacitor/core";
 import { KIDS_APP } from "@shared/lib/site";
 
-/** 플랫폼에 맞는 북콕 키즈 이동 주소. iOS 스토어 주소가 아직 없으면 웹 주소로 보낸다. */
+/** 플랫폼에 맞는 북콕 키즈 이동 주소. iOS 주소가 비어 있으면 웹 주소로 보낸다. */
 function resolveKidsUrl(): string {
     const platform = Capacitor.getPlatform();
     if (platform === "android") return KIDS_APP.androidUrl;
