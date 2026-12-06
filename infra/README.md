@@ -1,6 +1,6 @@
 # infra — Google Cloud 구성
 
-> 상태 (2026-12-03): **dev 구성 진행 중.** Cloud SQL, Secret Manager, 서비스 계정, GitHub Variables는 dev에 구성됨. 미완료 항목은 §4 참고. 이후 Terraform으로 옮긴다.
+> 상태 (2026-12-06): **dev 구성 완료, API·웹 배포됨.** Cloud SQL(마이그레이션 0001 적용), Secret Manager, 서비스 계정, GitHub Variables, Cloud Run `bookok-api`, `app.bookok.kr`(Vercel, SSL 발급) 동작 확인. 미완료 항목은 §4 참고. 이후 Terraform으로 옮긴다.
 
 ## 0. 스크립트로 한 번에
 ```powershell
@@ -25,15 +25,15 @@ API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항�
 - [x] (dev) Cloud SQL for PostgreSQL 16, Enterprise, 가장 작은 인스턴스 `bookok-dev-db` (§3)
   - prod: 자동 백업 7일 + PITR / dev: 야간 중지 스케줄
   - [x] (dev) DB `bookok` 생성, 앱 사용자 `bookok_app`
-  - [ ] (dev) `apps/api/migrations/0001` 미적용. 적용 후 앱 사용자에게 권한 부여 (계획 초안의 `bookok_api` 대신 실제 사용자명 `bookok_app` 사용)
+  - [x] (dev) `apps/api/migrations/0001` 적용 완료. `bookok_app`은 `bookok_api` 역할의 멤버(RLS 정책 대상)
 - [ ] Artifact Registry 저장소 `bookok` (Docker)
 - [x] (dev) Secret Manager: `DATABASE_URL`, `DB_ROOT_PASSWORD`, `YES24_API_KEY`, `OPENAI_API_KEY`, `LIBRARY_API_KEY` (§3)
 - [ ] 서비스 계정
   - `api-gateway@` : Cloud SQL Client, `DATABASE_URL` Accessor (dev 부여 완료)
   - `deployer@` : Cloud Run Admin, Artifact Registry Writer, `api-gateway@`에 대한 Service Account User
 - [x] GitHub Actions용 Workload Identity Federation (풀 `github`, 공급자 조건 `assertion.repository == 'bookok-e/bookok-app'`) → `deployer@`
-- [ ] Cloud Run 서비스 `api` (Cloud SQL 연결, min-instances 0)
-  - 배포 시 `--add-cloudsql-instances bookok-491905:asia-northeast3:bookok-dev-db`, `--set-secrets DATABASE_URL=DATABASE_URL:latest` 필요 → `deploy-api.yml` 수정 TODO (워크플로는 아직 미수정)
+- [x] Cloud Run 서비스 `bookok-api` (Cloud SQL 연결, min-instances 0). `deploy-api.yml`이 Cloud SQL 연결과 `DATABASE_URL`·`YES24_API_KEY` 시크릿 주입을 처리한다.
+  - `deployer@`는 `YES24_API_KEY`에 `roles/secretmanager.viewer`가 있어야 워크플로가 키 존재를 확인하고 연결한다(없으면 연결을 건너뛰어 `/v1/books`가 503).
 
 ## 3. 현재 구성 (dev: `bookok-491905`)
 - **Cloud SQL `bookok-dev-db`**: PostgreSQL 16, Enterprise, db-f1-micro, SSD 10GB, 단일 존
@@ -53,13 +53,12 @@ API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항�
 - **GitHub 저장소 Variables** (시크릿 아님, 2026-12-03 등록): `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_RUNTIME_SERVICE_ACCOUNT`
 
 ## 4. 미완료 / TODO
-- `apps/api/migrations/0001` 을 `bookok-dev-db`에 적용
-- 결제 예산 알림 설정
-- 결제 크레딧 잔액 확인 (콘솔에서만 확인 가능, CLI 조회 불가)
-- `deploy-api.yml`에 Cloud SQL 연결 플래그와 `DATABASE_URL` 시크릿 주입 추가
+- 결제 예산 알림 설정 (월 3만 / 5만 / 10만 원)
 - Vercel 토큰 기반 GitHub Actions 웹 배포 워크플로 추가 (선택)
-- Cloudflare에 `app` A 레코드 추가 (DNS only)
-- Cloud Run URL 생성 후 Vercel `NEXT_PUBLIC_API_BASE_URL` 설정
+- Firebase 앱 등록(iOS·Android·Web)과 Apple 로그인 설정
+- 운영(`bookok-prod`) 프로젝트 생성 (출시 2~3주 전)
+
+완료: 마이그레이션 0001 적용, Cloud Run 배포, Cloudflare `app` A 레코드, Vercel `NEXT_PUBLIC_API_BASE_URL` 설정, `app.bookok.kr` SSL. 결제 크레딧은 2026-12-05 기준 403,070원(콘솔 확인).
 
 ## 5. 하지 않는 것
 - 서비스 계정 **키 파일(JSON) 발급 금지.** 배포는 WIF, 런타임은 Cloud Run 서비스 계정을 쓴다.
