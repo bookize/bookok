@@ -28,7 +28,7 @@
 - 탭: 홈 | 추천 | AI 사서 | **기록** | MY. (키즈의 커뮤니티 탭은 없다.)
 - **기록**: 책 검색 → 읽은 날짜·평점(0.5~5, 0.5 단위)·서평(선택, 2000자) 저장. 서재(목록·필터·수정·삭제)와 통계(연/월/전체, 카테고리별, 평점 분포).
 - 도서 데이터: YES24 Open API(검색·상세·베스트셀러). 15개 표준 카테고리로 매핑(`packages/shared/src/books.ts`).
-- 구현 상태: 홈·검색·도서 상세·기록·통계·MY(계정 삭제, 키즈 바로가기) 완료. 추천·AI 사서는 자리표시(ComingSoon).
+- 구현 상태: 홈·검색·도서 상세·기록·통계·MY(계정 삭제, 키즈 바로가기) 완료. 추천 화면과 AI 사서는 자리표시(ComingSoon). 추천 게이트웨이(`/v1/recommend*` → `bookok-api` 프록시)는 구현됐고 화면 연결과 배포 설정(`RECOMMEND_API_URL`·`RECOMMEND_API_SECRET`)이 남았다.
 
 ## 4. 기술 구조
 - 모노레포(npm workspaces): `apps/web`(Next.js 16 + Capacitor 8, FSD `app → widgets → features → shared`), `apps/api`(Hono, Cloud Run), `packages/shared`(zod 스키마·카테고리·날짜), `infra`.

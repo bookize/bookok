@@ -44,6 +44,7 @@ API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항�
   - `DATABASE_URL`: 소켓 형식, 버전 1 유효
   - `DB_ROOT_PASSWORD`: postgres 관리자. 마이그레이션·관리 작업에만 사용, 런타임에는 주입하지 않음
   - `YES24_API_KEY`, `OPENAI_API_KEY`, `LIBRARY_API_KEY`: 값은 오너가 콘솔에서 직접 입력
+  - `RECOMMEND_API_SECRET`: `bookok-api`의 `GATEWAY_SHARED_SECRET`과 **같은 값**. 직접 만든 임의 문자열(`openssl rand -hex 32`)을 오너가 콘솔에서 입력한다. 개발·운영은 서로 다른 값, 문서·채팅·Git 기록 금지. 한쪽만 바꾸면 추천이 전부 실패하므로 교체할 때는 양쪽을 같이 바꾼다
 - **웹 (Vercel)**
   - 프로젝트 `bookok-reader` (team `szunis-projects`, Hobby 플랜), 도메인 `app.bookok.kr` 연결
   - Cloudflare DNS 필요: `A app 76.76.21.21`, DNS only (프록시 끔) — 미설정
@@ -80,3 +81,7 @@ DNS는 Cloudflare. 새 레코드만 추가하고 기존 `@`, `www`는 건드리�
 2. Secret Manager의 `YES24_API_KEY` 값 입력 (값이 없으면 워크플로가 연결을 생략하고 /v1/books 는 503)
 3. Actions > **Deploy API** > Run workflow (첫 배포 = 공개 승인)
 4. 이후 `main` 푸시마다 자동 배포하려면 변수 `DEPLOY_API_ON_PUSH=true` 추가
+
+### 추천 프록시 설정 (`bookok-api` 연동)
+- 환경변수 `RECOMMEND_API_URL`(예: `https://<bookok-api 주소>`, HTTPS 필수)과 시크릿 `RECOMMEND_API_SECRET`이 모두 있어야 `/v1/recommend*`가 동작한다. 하나라도 없으면 503("추천 기능이 아직 설정되지 않았습니다").
+- **`deploy-api.yml`은 아직 두 값을 연결하지 않는다.** `bookok-api` 배포 위치가 정해지면 `YES24_API_KEY`처럼 값이 있을 때만 `--set-secrets RECOMMEND_API_SECRET=...`과 `--set-env-vars RECOMMEND_API_URL=...`을 붙이도록 추가한다.

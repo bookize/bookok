@@ -391,12 +391,16 @@ GROUP BY 1 ORDER BY 2 DESC;
 | GET | `/stats/categories?period=&year=&month=` | 카테고리 분포 |
 | GET | `/stats/ratings?...` · `/stats/authors?...` | 평점 분포, 작가·출판사 Top 5 |
 | GET | `/stats/years` | 연도별 추이(전체 기간) |
-| POST | `/recommend` | `bookok-api` 프록시 |
+| POST | `/recommend` | `bookok-api` 고민 기반 3권 추천 프록시(로그인 필수, 사용자당 10분에 10회) |
+| POST | `/recommend/feedback` | 추천 책 피드백 `{ requestId, isbn, vote: like\|already_read\|dislike }`, 204(책당 1회, 중복 409) |
+| POST | `/recommend/clicks` | 예스24 구매 링크 클릭 기록 `{ requestId, isbn, target: "buy" }`, 204 |
 | POST | `/chat` | AI 사서(내 최근 기록 20건을 맥락으로 넣음) |
 | GET / PATCH / DELETE | `/me` | 프로필 조회·수정, **계정 삭제**(기록 영구 삭제) |
 
 - 입력 검증: `zod` 스키마를 `packages/shared`에 두고 앱과 서버가 같이 쓴다.
 - 요청 제한: 사용자·IP별 레이트 리밋(검색 분당 30회 등).
+- 추천 프록시(`/recommend*`)는 `bookok-api`에 공유 시크릿 헤더(`X-Gateway-Secret`)를 붙여 서버 간으로만 호출하고, 사용자 식별자·IP는 넘기지 않는다. `bookok-api`는 호출량 상한이 없어 **게이트웨이의 사용자 기준 제한이 유일한 비용 방어선**이다(피드백·클릭은 사용자당 1분에 60회, 둘이 한도를 함께 쓴다). 연령대는 만 14세 이상(`14`~`60`)만 받는다.
+- 추천 프록시 오류: 입력 400, 없는 추천 404, 중복 피드백 409, 제한 429, 외부 장애·타임아웃·응답 형식 불일치·공유 시크릿 불일치 502(사용자에게는 같은 문장), 주소·시크릿 미설정 503.
 - 외부 API 응답 캐시: `books` 테이블(ISBN 기준, 30일 후 갱신) + 인스턴스 메모리 LRU.
 
 ---
