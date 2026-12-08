@@ -86,7 +86,13 @@ test("타임아웃: 제한 시간이 지나면 요청을 끊고 timeout 오류",
   const { client } = fakeFetch(
     ({ init }) =>
       new Promise<Response>((_resolve, reject) => {
-        init.signal!.addEventListener("abort", () => reject(init.signal!.reason));
+        // AbortSignal.timeout 의 타이머는 이벤트 루프를 붙잡지 않는다(Node 22). 실제 fetch 는 소켓이
+        // 루프를 붙잡지만 가짜 fetch 에는 그런 것이 없어, 기다리는 동안 루프가 끝나지 않게 붙잡아 둔다.
+        const keepAlive = setInterval(() => {}, 1000);
+        init.signal!.addEventListener("abort", () => {
+          clearInterval(keepAlive);
+          reject(init.signal!.reason);
+        });
       }),
   );
 
