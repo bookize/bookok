@@ -36,6 +36,9 @@ test("토큰 없이 사용자 데이터 라우트는 모두 401 (경로 루트 �
     ["GET", "/v1/stats"],
     ["GET", "/v1/stats?period=year&year=2026"],
     ["DELETE", "/v1/me"],
+    ["POST", "/v1/recommend"],
+    ["POST", "/v1/recommend/feedback"],
+    ["POST", "/v1/recommend/clicks"],
   ] as const) {
     const res = await app.request(path, { method });
     assert.equal(res.status, 401, `${method} ${path}`);

@@ -7,6 +7,7 @@ import { requireAuth, type AuthVars } from "./middleware/auth.js";
 import { pgDb } from "./lib/db.js";
 import { booksRoutes } from "./routes/books.js";
 import { meRoutes } from "./routes/me.js";
+import { recommendRoutes } from "./routes/recommend.js";
 import { recordsRoutes } from "./routes/records.js";
 import { statsRoutes } from "./routes/stats.js";
 
@@ -27,9 +28,11 @@ v1.route("/books", booksRoutes());
 v1.use("/records/*", requireAuth);
 v1.use("/stats/*", requireAuth);
 v1.use("/me/*", requireAuth);
+v1.use("/recommend/*", requireAuth);
 v1.route("/records", recordsRoutes({ db: pgDb }));
 v1.route("/stats", statsRoutes({ db: pgDb }));
 v1.route("/me", meRoutes({ db: pgDb }));
+v1.route("/recommend", recommendRoutes());
 
 app.route("/v1", v1);
 
