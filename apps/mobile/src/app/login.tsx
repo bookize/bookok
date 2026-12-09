@@ -43,7 +43,7 @@ export default function LoginModal() {
 
         <View className="items-center mt-4 mb-7">
           <View className="w-14 h-14 bg-white border border-gray-100 rounded-2xl p-2.5 items-center justify-center shadow-md mb-4">
-            <Image source={require("../../assets/images/logo_transparent.png")} className="w-full h-full" resizeMode="contain" accessibilityLabel="Book,ok Logo" />
+            <Image source={require("../../assets/images/logo_transparent.png")} style={{ width: 36, height: 36 }} resizeMode="contain" accessibilityLabel="Book,ok Logo" />
           </View>
           <Text className="text-2xl font-black text-[#1e2939] mb-2 tracking-tight">로그인/회원가입</Text>
           <Text className="text-[#1e2939]/70 text-sm font-medium leading-relaxed text-center">

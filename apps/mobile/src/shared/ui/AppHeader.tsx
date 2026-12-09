@@ -54,7 +54,7 @@ export default function AppHeader({ defaultQuery = "", back = false, title, hide
         ) : (
           <Pressable onPress={() => router.replace("/")} accessibilityRole="button" accessibilityLabel="홈으로" className="flex-row items-center gap-2 min-h-11">
             <View className="w-8 h-8 bg-white border border-gray-100 rounded-xl p-1.5 items-center justify-center shadow-sm">
-              <Image source={require("../../../assets/images/logo_transparent.png")} className="w-full h-full" resizeMode="contain" accessibilityLabel="Book,ok Logo" />
+              <Image source={require("../../../assets/images/logo_transparent.png")} style={{ width: 20, height: 20 }} resizeMode="contain" accessibilityLabel="Book,ok Logo" />
             </View>
             <Text className="text-[19px] font-extrabold text-[#101828] tracking-tight">{SITE.nameEn}</Text>
           </Pressable>

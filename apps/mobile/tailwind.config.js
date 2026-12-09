@@ -1,6 +1,7 @@
 /** 북콕 디자인 토큰 (docs/Design.md, 키즈 앱과 동일 팔레트). Tailwind v3 + NativeWind v4 */
 /** @type {import('tailwindcss').Config} */
 module.exports = {
+  darkMode: "class",
   content: ["./src/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
