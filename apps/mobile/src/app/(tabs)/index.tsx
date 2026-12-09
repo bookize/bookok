@@ -1,13 +1,26 @@
-import { Text, View } from "react-native";
+import { useCallback, useState } from "react";
+import { RefreshControl } from "react-native";
 import { AppHeader, Screen } from "@/shared/ui";
+import HomeHero from "@/widgets/home/HomeHero";
+import HomeShelves from "@/widgets/home/HomeShelves";
 
-/** 스텁 — 다른 에이전트가 실제 화면으로 교체한다. */
 export default function HomeScreen() {
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
+  const onRefresh = useCallback(() => {
+    setRefreshing(true);
+    setRefreshKey((k) => k + 1);
+  }, []);
+  const onLoaded = useCallback(() => setRefreshing(false), []);
+
   return (
-    <Screen header={<AppHeader />}>
-      <View className="px-5 pt-6">
-        <Text className="text-[24px] font-black tracking-tight text-brand">홈</Text>
-      </View>
+    <Screen
+      header={<AppHeader />}
+      contentClassName="pb-10"
+      scrollProps={{ refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#16A34A" colors={["#16A34A"]} /> }}
+    >
+      <HomeHero />
+      <HomeShelves refreshKey={refreshKey} onLoaded={onLoaded} />
     </Screen>
   );
 }

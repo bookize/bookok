@@ -1,13 +1,6 @@
-import { Text, View } from "react-native";
-import { AppHeader, Screen } from "@/shared/ui";
+import LegalDocument from "@/features/mypage/LegalDocument";
+import { TERMS_SECTIONS } from "@/features/mypage/legal-content";
 
-/** 스텁 — 다른 에이전트가 실제 화면으로 교체한다. */
 export default function TermsScreen() {
-  return (
-    <Screen header={<AppHeader />}>
-      <View className="px-5 pt-6">
-        <Text className="text-[24px] font-black tracking-tight text-brand">이용약관</Text>
-      </View>
-    </Screen>
-  );
+  return <LegalDocument title="이용약관" sections={TERMS_SECTIONS} />;
 }
