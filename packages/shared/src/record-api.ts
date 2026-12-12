@@ -13,11 +13,14 @@ export const recordItemSchema = z.object({
   book: z.object({
     id: z.string().uuid(),
     isbn13: z.string().nullable(),
-    title: z.string(),
+    /** 예스24 조회에 실패한 ISBN 도서는 null이다(기록은 그대로 내려온다). ISBN으로 다시 조회할 수 있다. */
+    title: z.string().nullable(),
     authors: z.array(z.string()),
     publisher: z.string().nullable(),
     coverUrl: z.string().nullable(),
     pageCount: z.number().nullable(),
+    /** 예스24 상품 상세 링크(출처 표기용). 직접 입력 도서는 null이고, 옛 Hono 응답에는 없다. */
+    buyUrl: z.string().nullish(),
   }),
 });
 export type RecordItem = z.infer<typeof recordItemSchema>;
@@ -27,7 +30,8 @@ export const listRecordsQuerySchema = z.object({
   year: z.coerce.number().int().min(1900).max(2100).optional(),
   month: z.coerce.number().int().min(1).max(12).optional(),
   category: z.enum(CATEGORY_CODES).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(30),
+  /** 한 번에 받는 기록 수. ISBN 도서마다 예스24를 조회하므로 최대 50이다(bookok-api). */
+  limit: z.coerce.number().int().min(1).max(50).default(30),
   cursor: z.string().max(100).optional(),
 });
 export type ListRecordsQuery = z.infer<typeof listRecordsQuerySchema>;
@@ -48,7 +52,8 @@ export const statsResponseSchema = z.object({
   period: z.object({ period: z.enum(["all", "year", "month"]), year: z.number().optional(), month: z.number().optional() }),
   totalCount: z.number(),
   avgRating: z.number().nullable(), // 소수 1자리
-  totalPages: z.number(), // page_count 있는 책만 합산
+  /** 제거됨: bookok-api는 쪽수를 저장하지 않아 내려주지 않는다. Hono(apps/api)를 걷어낼 때 함께 지운다. */
+  totalPages: z.number().optional(),
   /** period=year → 12개월(월별), period=month → 해당 월 일수(일별), period=all → 연도별 */
   buckets: z.array(z.object({ key: z.string(), count: z.number() })),
   byCategory: z.array(z.object({ category: z.enum(CATEGORY_CODES), count: z.number(), ratio: z.number() })), // count desc

@@ -12,10 +12,10 @@ export const bookSummarySchema = z.object({
   categoryCode: z.enum(CATEGORY_CODES),
   /** 원본(YES24) 분류 경로. 매핑 규칙을 바꿔도 다시 분류할 수 있도록 함께 내려준다. */
   sourceCategory: z.string(),
-  /** 0.5~5.0 환산 평점, 없으면 undefined */
-  rating: z.number().optional(),
-  pageCount: z.number().int().positive().optional(),
-  /** 예스24 구매 링크(애드온 링크 포함). 가공하지 않고 그대로 쓴다. */
+  /** 0.5~5.0 환산 평점, 없으면 null(bookok-api) 또는 생략(옛 Hono) */
+  rating: z.number().nullish(),
+  pageCount: z.number().int().positive().nullish(),
+  /** 예스24 상품 상세 링크(제휴 링크 아님). 가공하지 않고 그대로 쓴다. */
   buyUrl: z.string(),
 });
 export type BookSummary = z.infer<typeof bookSummarySchema>;
