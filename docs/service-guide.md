@@ -32,7 +32,7 @@
 
 ## 4. 기술 구조
 - 모노레포(npm workspaces): `apps/web`(Next.js 16 + Capacitor 8, FSD `app → widgets → features → shared`), `apps/api`(Hono, Cloud Run), `packages/shared`(zod 스키마·카테고리·날짜), `infra`.
-- API: `/v1/books/*`(공개, YES24 프록시), `/v1/records`·`/v1/stats`·`/v1/me`(Firebase ID 토큰 필수).
+- API: 앱은 공용 백엔드 **bookok-api**(FastAPI, Cloud Run)를 직접 부른다. `/api/books/*`(공개, YES24 프록시), `/api/reading-records`·`/api/stats`·`/api/me`(Firebase ID 토큰 필수). 오류는 `{"error": "<코드>"}`로 오고 앱이 `apps/web/src/shared/api/errors.ts`에서 한글 문구로 바꾼다. 계약의 기준은 bookok-api의 `openapi.json`이다. 아래의 `apps/api`(Hono)는 이 전환으로 쓰이지 않으며 제거할 예정이다.
 - DB: Cloud SQL `bookok-dev-db`(개발). 요청마다 `withUser()` 트랜잭션에서 `app.user_id`를 걸고 RLS가 한 번 더 막는다. 마이그레이션은 `apps/api/migrations/*.sql`, **새 파일만 추가**한다.
 - 웹/앱 빌드: `build:web`(SSR) 과 `build:app`(Capacitor 정적 export) 둘 다 깨지 않는다. 동적 라우트 없이 쿼리 파라미터(`/book?isbn=`) + `Suspense` 안의 `useSearchParams`.
 - 날짜는 KST 달력 날짜(`todayKst()`), 비밀값은 Secret Manager, 외부 API는 `apps/api`에서만 호출.
