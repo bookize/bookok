@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { ChevronLeft, MessageCircle } from "lucide-react";
 import ComingSoon from "@shared/ui/ComingSoon";
 
-// TODO(P4): AI 사서 — API `/v1/chat` (OpenAI, 내 기록 맥락 포함). 하단 탭이 숨겨지는 화면이라 뒤로가기를 둔다.
+// TODO(P4): AI 사서 — bookok-api `/api/librarian/*` (OpenAI, 내 기록 맥락 포함). 하단 탭이 숨겨지는 화면이라 뒤로가기를 둔다.
 export default function ChatPage() {
     const router = useRouter();
     return (
