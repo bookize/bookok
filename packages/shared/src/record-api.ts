@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { CATEGORY_CODES } from "./categories.js";
 
-/** 기록 + 책 요약 (목록/상세 응답 한 항목). category는 category_override ?? books.category_code */
+/** 기록 + 책 정보 (목록/상세 응답 한 항목). category는 category_override ?? books.category_code */
 export const recordItemSchema = z.object({
   id: z.string().uuid(),
   readDate: z.string(), // YYYY-MM-DD (KST)
@@ -25,7 +25,7 @@ export const recordItemSchema = z.object({
 });
 export type RecordItem = z.infer<typeof recordItemSchema>;
 
-/** GET /v1/records 쿼리. year/month로 기간, category로 필터. 커서는 "readDate|id" 불투명 문자열 */
+/** GET /api/reading-records 쿼리. year/month로 기간, category로 필터. 커서는 "readDate|id" 불투명 문자열 */
 export const listRecordsQuerySchema = z.object({
   year: z.coerce.number().int().min(1900).max(2100).optional(),
   month: z.coerce.number().int().min(1).max(12).optional(),
@@ -42,18 +42,11 @@ export const listRecordsResponseSchema = z.object({
 });
 export type ListRecordsResponse = z.infer<typeof listRecordsResponseSchema>;
 
-/** POST /v1/records 본문: 기존 createRecordSchema(bookId) 대신 isbn13으로 책을 지정(없으면 서버가 YES24에서 가져와 books에 upsert) */
-export const createRecordByIsbnSchema = z.object({
-  isbn13: z.string().regex(/^\d{13}$/),
-});
-
-/** GET /v1/stats 응답 */
+/** GET /api/stats 응답(bookok-api). 읽은 쪽수는 쪽수를 저장하지 않아 없다. */
 export const statsResponseSchema = z.object({
   period: z.object({ period: z.enum(["all", "year", "month"]), year: z.number().optional(), month: z.number().optional() }),
   totalCount: z.number(),
   avgRating: z.number().nullable(), // 소수 1자리
-  /** 제거됨: bookok-api는 쪽수를 저장하지 않아 내려주지 않는다. Hono(apps/api)를 걷어낼 때 함께 지운다. */
-  totalPages: z.number().optional(),
   /** period=year → 12개월(월별), period=month → 해당 월 일수(일별), period=all → 연도별 */
   buckets: z.array(z.object({ key: z.string(), count: z.number() })),
   byCategory: z.array(z.object({ category: z.enum(CATEGORY_CODES), count: z.number(), ratio: z.number() })), // count desc
