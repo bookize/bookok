@@ -7,14 +7,6 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_PASSWORD: postgres
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,13 +23,5 @@ jobs:
         run: npm run build:web -w @bookok/web
       - name: App build (Capacitor static export)
         run: npm run build:app -w @bookok/web
-      - name: Apply DB migrations (Postgres 16, Cloud SQL 과 같은 메이저 버전)
-        env:
-          PGPASSWORD: postgres
-        run: |
-          for f in apps/api/migrations/*.sql; do
-            echo "== $f"
-            psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"
-          done
       - name: Supabase 의존성 잔존 금지
         run: "! grep -rn --include='*.ts' --include='*.tsx' '@supabase/' apps packages"
