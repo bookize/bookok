@@ -2,6 +2,10 @@
 
 > 작성일: 2026-12-03 · 상태: **확정 v1** (2026-12-03 결정 반영, §11)
 > 대상 레포(신규): `bookok-e/bookok-app` · 인프라: Google Cloud (서울 리전 `asia-northeast3`)
+>
+> **2026-12-12 변경:** 백엔드는 이 저장소의 Hono API(`api-gateway`)가 아니라 조직의 공용 백엔드 **`bookok-api`**(`bookize/bookok-api`, FastAPI, 성인·키즈·웹 공용)로 통합했다.
+> 아래에서 `api-gateway`·Hono·`/v1` API·Drizzle 마이그레이션·`apps/api`를 설명하는 부분은 **옛 계획**이다. 현재 구조는 [`service-guide.md`](service-guide.md)와
+> bookok-api의 `openapi.json`(`/api/*`)을 기준으로 한다. 옛 Hono 코드는 커밋 `b38dd29`에서 볼 수 있다.
 
 ---
 
@@ -192,7 +196,7 @@ App Store·Google Play에서 앱 이름은 사실상 중복할 수 없다. **기
 | 역할 | 선택 | 이유 |
 | :--- | :--- | :--- |
 | 인증 | **Firebase Authentication** (Identity Platform 업그레이드) | Google·Apple 네이티브 로그인 지원(`@capacitor-firebase/authentication`), 카카오는 Identity Platform의 OIDC 공급자로 연결, MAU 5만까지 무료 |
-| API 서버 | **Cloud Run** (`bookok-api-gateway`, Node.js/TypeScript + Hono) | 요청이 없으면 0으로 줄어 비용이 거의 안 듦. 외부 API 키 은닉, 기록·통계 API 제공 |
+| API 서버 | ~~Cloud Run `bookok-api-gateway`(Hono)~~ → **공용 `bookok-api`**(FastAPI, 2026-12-12 통합) | 외부 API 키 은닉, 기록·통계·도서 API 제공은 bookok-api가 맡는다. 이 저장소에는 API 서버가 없다 |
 | 추천 서버 | **Cloud Run** (`bookok-api` — 조직에 있는 FastAPI 레포를 그대로 배포) | 이미 설계된 추천 계약을 재사용 |
 | 웹 | **Cloud Run** (Next.js standalone 컨테이너) + Cloud CDN(선택) | 서울 리전에서 SSR. 앱은 정적 export로 Capacitor에 번들. 현재 웹은 Vercel(§5.3)에서 호스팅 중이며 Cloud Run 이전 여부는 추후 결정 |
 | DB | **Cloud SQL for PostgreSQL 16** (서울, Enterprise, 가장 작은 인스턴스) | 연·월·카테고리 통계는 SQL `GROUP BY` 한 번이면 끝남. Supabase에서 쓰던 Postgres 경험과 마이그레이션 방식을 그대로 활용 |
@@ -258,7 +262,7 @@ flowchart LR
 - dev 프로젝트 ID는 초안의 `bookok-dev`가 아닌 `bookok-491905`를 쓴다 (생성 후 변경 불가). 상세와 TODO는 `infra/README.md` 참고.
 - 두 프로젝트 모두 Firebase 프로젝트로 연결(Firebase 앱: iOS·Android·Web 각 1개).
 - 결제 계정에 **예산 알림** 설정: 월 3만 원 / 5만 원 / 10만 원 단계별 알림. (현재 미설정)
-- 현황 미완료: `apps/api/migrations/0001` dev DB 미적용, 예산 알림 미설정, 결제 크레딧 잔액은 콘솔에서만 확인 가능.
+- 현황 미완료: 예산 알림 미설정, 결제 크레딧 잔액은 콘솔에서만 확인 가능. (옛 Hono 스키마 `0001`은 적용하지 않고 폐기했다.)
 - 웹 호스팅: Vercel 프로젝트 `bookok-reader` (Hobby), 도메인 `app.bookok.kr`. Cloudflare DNS `A app 76.76.21.21` (DNS only) 설정 필요.
 - 기존 키즈의 Google 로그인 OAuth 클라이언트(GCP 프로젝트 `54141143854`)와는 **분리** 한다.
 
@@ -376,7 +380,9 @@ GROUP BY 1 ORDER BY 2 DESC;
 
 ---
 
-## 7. API 명세 (api-gateway, `/v1`)
+## 7. API 명세 (api-gateway, `/v1`) — 옛 계획
+
+> 현재 API 계약은 bookok-api의 `openapi.json`(`/api/*`)이다. 경로·응답 형식·오류 코드가 아래와 다르다(예: `/v1/records` → `/api/reading-records`, 오류는 `{"error": "<코드>"}`).
 
 | 메서드 | 경로 | 설명 |
 | :--- | :--- | :--- |
@@ -412,7 +418,7 @@ bookok-app/
 │   │   ├── src/{widgets,features,shared}
 │   │   ├── android/ ios/
 │   │   └── capacitor.config.ts   # appId: com.bookok.reader, appName: 북콕
-│   └── api/                # Cloud Run api-gateway (Hono + TypeScript)
+│   └── api/                # (제거됨 2026-12-12: 백엔드는 공용 bookok-api) Cloud Run api-gateway (Hono + TypeScript)
 │       ├── src/routes/     # books, records, stats, me, chat, recommend
 │       ├── src/db/         # Drizzle ORM 스키마 + 마이그레이션
 │       └── Dockerfile
@@ -436,11 +442,8 @@ bookok-app/
 ### 8.3 CI/CD
 | 워크플로 | 트리거 | 단계 |
 | :--- | :--- | :--- |
-| `ci.yml` | PR | typecheck, lint, 단위 테스트, API 통합 테스트(Postgres 서비스 컨테이너) |
-| `api-image.yml` | PR(apps/api 변경) | API 컨테이너 이미지 빌드 → 실제로 띄워 `/healthz`·`/v1/categories` 확인 (배포·GCP 접근 없음) |
-| `deploy-api.yml` | 수동 실행, 또는 `main` 푸시(변수 `DEPLOY_API_ON_PUSH=true`일 때만) | WIF 인증 → 이미지 빌드 → Artifact Registry → Cloud Run 배포 → `/healthz` 확인. 운영 프로젝트는 `main` 브랜치만 허용하도록 WIF 조건을 좁힌다 |
+| `ci.yml` | PR | 공용 패키지 빌드, typecheck, 단위 테스트, 웹 lint, 웹(SSR)·앱(정적 export) 빌드, Supabase 의존성 잔존 검사 |
 | `deploy-web.yml` | `main` 푸시(apps/web 변경) | 위와 동일. **TODO**: 웹은 Vercel 호스팅. GitHub 자동 배포는 Hobby 플랜에서 private 조직 레포에 불가 → Vercel CLI 배포 또는 Vercel 토큰 기반 Actions 워크플로(미추가) |
-| `migrate.yml` | 수동 | Cloud SQL Auth Proxy로 Drizzle 마이그레이션 |
 | `ios.yml` / `android.yml` | 태그 `v*` | 키즈의 서명·아카이브 파이프라인을 재사용(번들 ID·프로비저닝만 교체) |
 
 - 배포 워크플로는 저장소 **Variables**(시크릿 아님)에서 `GCP_PROJECT_ID`, `GCP_REGION`, `GCP_WIF_PROVIDER`, `GCP_DEPLOYER_SERVICE_ACCOUNT`, `GCP_RUNTIME_SERVICE_ACCOUNT`를 읽는다 (2026-12-03 등록).

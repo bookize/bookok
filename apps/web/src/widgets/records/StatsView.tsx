@@ -135,10 +135,9 @@ function StatsBody({ stats }: { stats: StatsResponse }) {
 
     return (
         <div className="flex flex-col gap-4">
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid grid-cols-2 gap-3">
                 <SummaryCard label="읽은 책" value={`${stats.totalCount}권`} />
                 <SummaryCard label="평균 평점" value={stats.avgRating != null ? stats.avgRating.toFixed(1) : "-"} />
-                <SummaryCard label="읽은 쪽수" value={stats.totalPages > 0 ? `${stats.totalPages.toLocaleString("ko-KR")}쪽` : "-"} />
             </div>
 
             {!showCharts ? (
