@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Trash2, UserRound } from "lucide-react";
+import Link from "next/link";
+import { ChevronRight, FileText, LogOut, Mail, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { isAuthCancelled, useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
@@ -10,9 +11,59 @@ import KidsShortcutCard from "@features/kids-link/KidsShortcutCard";
 import Header from "@widgets/layout/Header";
 import { ApiError } from "@shared/api/client";
 import { deleteAccount } from "@shared/api/records";
+import { SITE } from "@shared/lib/site";
 import ConfirmDialog from "@shared/ui/ConfirmDialog";
 import EmptyState from "@shared/ui/EmptyState";
 import SkeletonLoader from "@shared/ui/SkeletonLoader";
+
+const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "0.1.0";
+
+const rowClass =
+    "flex min-h-[44px] w-full items-center gap-3 px-5 py-3.5 text-left text-sm font-semibold text-[#1A1A1A] transition-colors hover:bg-gray-50 active:scale-[0.99]";
+
+/** 약관·문의·앱 버전 목록. 로그아웃 상태에서도 보인다. */
+function SettingsSection() {
+    const rows = [
+        { key: "terms", label: "이용약관", icon: FileText, href: "/terms" },
+        { key: "privacy", label: "개인정보 처리방침", icon: ShieldCheck, href: "/privacy" },
+        ...(SITE.contactEmail ? [{ key: "contact", label: "문의하기", icon: Mail, href: `mailto:${SITE.contactEmail}` }] : []),
+    ];
+
+    return (
+        <section aria-label="설정" className="mt-6 overflow-hidden rounded-[28px] border border-gray-100 bg-white shadow-[0_4px_20px_rgba(0,0,0,0.03)]">
+            <ul className="divide-y divide-gray-100">
+                {rows.map(({ key, label, icon: Icon, href }) => {
+                    const content = (
+                        <>
+                            <Icon size={18} className="shrink-0 text-gray-400" aria-hidden="true" />
+                            <span className="flex-1">{label}</span>
+                            <ChevronRight size={18} className="shrink-0 text-gray-300" aria-hidden="true" />
+                        </>
+                    );
+                    return (
+                        <li key={key}>
+                            {href.startsWith("mailto:") ? (
+                                <a href={href} aria-label={label} className={rowClass}>
+                                    {content}
+                                </a>
+                            ) : (
+                                <Link href={href} aria-label={label} className={rowClass}>
+                                    {content}
+                                </Link>
+                            )}
+                        </li>
+                    );
+                })}
+                <li className="flex min-h-[44px] items-center gap-3 px-5 py-3.5 text-sm">
+                    <span className="flex-1 font-semibold text-[#1A1A1A]">앱 버전</span>
+                    <span className="text-gray-400" aria-label={`앱 버전 ${APP_VERSION}`}>
+                        {APP_VERSION}
+                    </span>
+                </li>
+            </ul>
+        </section>
+    );
+}
 
 /**
  * 탈퇴 요청이 실패했을 때 보여줄 문장. Apple로 로그인한 계정은 서버가 Apple 인증 코드를 더 요구하는데
@@ -95,6 +146,7 @@ export default function MyPage() {
                             onAction={openLoginModal}
                         />
                         <KidsShortcutCard className="mt-6" />
+                        <SettingsSection />
                     </>
                 ) : (
                     <>
@@ -109,6 +161,8 @@ export default function MyPage() {
                         </section>
 
                         <KidsShortcutCard className="mt-6" />
+
+                        <SettingsSection />
 
                         <button
                             onClick={onSignOut}
