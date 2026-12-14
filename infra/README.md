@@ -52,7 +52,7 @@ API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항�
   - `YES24_API_KEY`, `OPENAI_API_KEY`, `LIBRARY_API_KEY`: 값은 오너가 콘솔에서 직접 입력
 - **웹 (Vercel)**
   - 프로젝트 `bookok-reader` (team `szunis-projects`, Hobby 플랜), 도메인 `app.bookok.kr` 연결
-  - Cloudflare DNS 필요: `A app 76.76.21.21`, DNS only (프록시 끔) — 미설정
+  - Cloudflare DNS: `A app 76.76.21.21`, DNS only (프록시 끔) — 설정됨, SSL 발급됨 (2026-12-06 확인)
   - Firebase 공개 키는 Vercel 환경변수(Production, Preview)에 설정됨
   - `NEXT_PUBLIC_API_BASE_URL`은 bookok-api 주소로 설정(경로는 `/api/...`). 서버의 `CORS_ORIGINS`에 웹·Capacitor 출처가 필요하다
   - 배포: Hobby 플랜은 private 조직 레포의 GitHub 자동 배포 불가 → 레포 루트에서 `vercel deploy` / `vercel deploy --prod` (루트 `vercel.json`이 `@bookok/shared` → `@bookok/web` 순으로 빌드). 또는 Vercel 토큰을 쓰는 GitHub Actions 워크플로 (아직 미추가)
@@ -62,8 +62,9 @@ API 활성화, Artifact Registry, 서비스 계정, **빈** Secret Manager 항�
 - 결제 예산 알림 설정
 - 결제 크레딧 잔액 확인 (콘솔에서만 확인 가능, CLI 조회 불가)
 - Vercel 토큰 기반 GitHub Actions 웹 배포 워크플로 추가 (선택)
-- Cloudflare에 `app` A 레코드 추가 (DNS only)
-- Vercel `NEXT_PUBLIC_API_BASE_URL`을 bookok-api 주소로 설정
+- Firebase 앱 등록(iOS·Android·Web)과 Apple 로그인 설정
+- 운영(`bookok-prod`) 프로젝트 생성 (출시 2~3주 전)
+- Vercel `NEXT_PUBLIC_API_BASE_URL`을 bookok-api 주소로 설정 (2026-12-06에 값은 설정했으나 옛 Hono 서비스 주소였을 수 있어 `bookok-api` 주소인지 확인)
 - 서비스 계정 `api-gateway@`, `deployer@`·WIF, GitHub 변수 `GCP_*`·`DEPLOY_API_ON_PUSH`가 `bookok-api` 쪽에서 쓰이는지 확인한 뒤 정리 여부 결정. Cloud SQL·시크릿·Artifact Registry는 `bookok-api`가 쓰므로 정리 대상이 아니다
 
 ## 5. 하지 않는 것
