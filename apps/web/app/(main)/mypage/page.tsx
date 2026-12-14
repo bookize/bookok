@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronRight, FileText, LogOut, Mail, ShieldCheck, Trash2, UserRound } from "lucide-react";
 import { toast } from "sonner";
-import { useAuth } from "@features/auth/AuthContext";
+import { isAuthCancelled, useAuth } from "@features/auth/AuthContext";
 import { useLoginModal } from "@features/auth/LoginModalContext";
 import KidsShortcutCard from "@features/kids-link/KidsShortcutCard";
 import Header from "@widgets/layout/Header";
@@ -65,10 +65,24 @@ function SettingsSection() {
     );
 }
 
+/**
+ * 탈퇴 요청이 실패했을 때 보여줄 문장. Apple로 로그인한 계정은 서버가 Apple 인증 코드를 더 요구하는데
+ * 아직 앱이 받아오지 않으므로(후속 작업) 탈퇴할 수 없다고 알린다.
+ */
+function deleteErrorMessage(err: unknown): string {
+    if (err instanceof ApiError) {
+        if (err.code === "invalid_input" && err.field === "appleAuthorizationCode") {
+            return "Apple로 로그인한 계정의 탈퇴는 아직 앱에서 지원하지 않아요. 곧 지원할 예정이에요.";
+        }
+        return err.message;
+    }
+    return "계정을 삭제하지 못했어요. 다시 시도해주세요.";
+}
+
 // TODO(P2/P4): 닉네임 수정, 연간 목표, 데이터 내보내기 — docs/plan.md §3.1
 export default function MyPage() {
     const router = useRouter();
-    const { user, isInitialized, signOut } = useAuth();
+    const { user, isInitialized, signOut, reauthenticate } = useAuth();
     const { openLoginModal } = useLoginModal();
     const [busy, setBusy] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -78,19 +92,28 @@ export default function MyPage() {
         if (deleting) return;
         setDeleting(true);
         try {
-            await deleteAccount();
+            try {
+                await deleteAccount();
+            } catch (err) {
+                // 탈퇴는 최근 5분 안에 로그인한 토큰만 받는다. 다시 로그인한 뒤 한 번만 다시 요청한다.
+                if (!(err instanceof ApiError && err.code === "reauth_required")) throw err;
+                toast.info("보안을 위해 다시 로그인해주세요.");
+                await reauthenticate();
+                await deleteAccount();
+            }
         } catch (err) {
-            toast.error(err instanceof ApiError ? err.message : "계정을 삭제하지 못했어요. 다시 시도해주세요.");
+            // 다시 로그인 창을 닫았다면 탈퇴를 그만둔 것이다. 오류로 보지 않는다.
+            if (!isAuthCancelled(err)) toast.error(deleteErrorMessage(err));
             setDeleting(false);
             return;
         }
-        // 서버 데이터는 이미 삭제됐다. 로그아웃이 실패해도 홈으로 보낸다.
+        // 서버가 탈퇴를 접수했다(7일 뒤 삭제). 로그아웃이 실패해도 홈으로 보낸다.
         try {
             await signOut();
         } catch {
-            /* 토큰은 서버에서 이미 무효 */
+            /* 탈퇴 접수와 무관하다 */
         }
-        toast.success("계정과 모든 기록을 삭제했어요.");
+        toast.success("계정 삭제를 요청했어요. 7일 뒤 계정과 모든 기록이 삭제돼요.");
         router.replace("/");
     };
 
@@ -161,7 +184,7 @@ export default function MyPage() {
                         <ConfirmDialog
                             open={deleteOpen}
                             title="계정을 삭제할까요?"
-                            description={"계정과 모든 독서 기록·서평이 영구적으로 삭제되며 되돌릴 수 없어요."}
+                            description={"요청하면 7일 뒤 계정과 모든 독서 기록·서평이 영구적으로 삭제되며 되돌릴 수 없어요."}
                             confirmLabel="삭제하기"
                             destructive
                             busy={deleting}
