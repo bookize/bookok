@@ -13,6 +13,7 @@ import SkeletonLoader from "@shared/ui/SkeletonLoader";
 import { StarsDisplay } from "@shared/ui/Stars";
 import RecordSheet from "@features/records/RecordSheet";
 import { categoryName } from "@features/records/categories";
+import { bookTitle } from "@features/records/book-title";
 
 const PAGE_SIZE = 30;
 const selectClass =
@@ -223,7 +224,7 @@ export default function RecordsLibrary() {
             <ConfirmDialog
                 open={!!deleting}
                 title="이 기록을 삭제할까요?"
-                description={deleting ? `「${deleting.book.title}」 기록이 삭제돼요. 되돌릴 수 없어요.` : undefined}
+                description={deleting ? `「${bookTitle(deleting.book)}」 기록이 삭제돼요. 되돌릴 수 없어요.` : undefined}
                 confirmLabel="삭제"
                 destructive
                 busy={deleteBusy}
@@ -245,7 +246,7 @@ function RecordRow({ record: r, onEdit, onDelete }: { record: RecordItem; onEdit
                 <div className="h-[84px] w-[60px] shrink-0 rounded-xl bg-gray-50" aria-hidden />
             )}
             <div className="min-w-0 flex-1">
-                <h3 className="text-[15px] font-bold leading-snug text-[#1A1A1A] line-clamp-2">{r.book.title}</h3>
+                <h3 className="text-[15px] font-bold leading-snug text-[#1A1A1A] line-clamp-2">{bookTitle(r.book)}</h3>
                 <p className="truncate text-xs text-gray-500">{r.book.authors.join(", ")}</p>
                 <div className="mt-1 flex items-center gap-2 text-xs text-gray-400">
                     <StarsDisplay rating={r.rating} size={13} />
@@ -259,10 +260,10 @@ function RecordRow({ record: r, onEdit, onDelete }: { record: RecordItem; onEdit
                 {r.review && <p className="mt-1.5 text-xs leading-relaxed text-gray-600 line-clamp-2 whitespace-pre-line">{r.review}</p>}
             </div>
             <div className="flex shrink-0 flex-col">
-                <button type="button" onClick={onEdit} aria-label={`${r.book.title} 기록 수정`} className="flex h-11 w-11 items-center justify-center text-gray-400 active:scale-95 hover:text-[#2E5A44]">
+                <button type="button" onClick={onEdit} aria-label={`${bookTitle(r.book)} 기록 수정`} className="flex h-11 w-11 items-center justify-center text-gray-400 active:scale-95 hover:text-[#2E5A44]">
                     <Pencil size={18} />
                 </button>
-                <button type="button" onClick={onDelete} aria-label={`${r.book.title} 기록 삭제`} className="flex h-11 w-11 items-center justify-center text-gray-400 active:scale-95 hover:text-[#DC2626]">
+                <button type="button" onClick={onDelete} aria-label={`${bookTitle(r.book)} 기록 삭제`} className="flex h-11 w-11 items-center justify-center text-gray-400 active:scale-95 hover:text-[#DC2626]">
                     <Trash2 size={18} />
                 </button>
             </div>

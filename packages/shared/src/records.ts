@@ -29,24 +29,3 @@ export const updateRecordSchema = createRecordSchema.omit({ bookId: true }).part
 
 export type CreateRecordInput = z.infer<typeof createRecordSchema>;
 export type UpdateRecordInput = z.infer<typeof updateRecordSchema>;
-
-export const statsPeriodSchema = z.discriminatedUnion("period", [
-  z.object({ period: z.literal("all") }),
-  z.object({ period: z.literal("year"), year: z.coerce.number().int().min(1900).max(2100) }),
-  z.object({
-    period: z.literal("month"),
-    year: z.coerce.number().int().min(1900).max(2100),
-    month: z.coerce.number().int().min(1).max(12),
-  }),
-]);
-
-export type StatsPeriod = z.infer<typeof statsPeriodSchema>;
-
-/** 통계 기간을 [from, to) 날짜 범위로 바꾼다. period=all이면 null. */
-export function periodToRange(p: StatsPeriod): { from: string; to: string } | null {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  if (p.period === "all") return null;
-  if (p.period === "year") return { from: `${p.year}-01-01`, to: `${p.year + 1}-01-01` };
-  const next = p.month === 12 ? { y: p.year + 1, m: 1 } : { y: p.year, m: p.month + 1 };
-  return { from: `${p.year}-${pad(p.month)}-01`, to: `${next.y}-${pad(next.m)}-01` };
-}

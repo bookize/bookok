@@ -21,7 +21,7 @@
 ## 로컬 실행
 ```bash
 cp apps/web/.env.example apps/web/.env.local   # Firebase 값이 없어도 로그인 외 화면은 동작
-npm run dev:api                                # YES24_API_KEY 가 있어야 검색이 동작 (없으면 503)
+# 서버: bookok-api 저장소에서 uv run uvicorn app.main:app --port 8080 (YES24 키가 있어야 검색이 동작, 없으면 503)
 npm run dev -w @bookok/web
 ```
 

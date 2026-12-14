@@ -7,6 +7,7 @@ import { ApiError } from "@shared/api/client";
 import { createRecord, updateRecord } from "@shared/api/records";
 import BottomSheet from "@shared/ui/BottomSheet";
 import StarRatingInput from "./StarRatingInput";
+import { bookTitle } from "./book-title";
 
 export interface RecordSheetBook {
     isbn13: string;
@@ -45,7 +46,7 @@ function RecordForm({ book, record, onClose, onSaved }: Omit<Props, "open">) {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const title = record?.book.title ?? book?.title ?? "";
+    const title = record ? bookTitle(record.book) : (book?.title ?? "");
     const author = record ? record.book.authors.join(", ") : (book?.author ?? "");
     const cover = record?.book.coverUrl ?? book?.coverUrl;
 

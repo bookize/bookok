@@ -18,8 +18,9 @@ export function toBook(item: BookSummary | BookDetail): Book {
         category: CATEGORY_NAME.get(item.categoryCode) ?? "기타",
         categoryCode: item.categoryCode,
         pubDate: item.pubDate || undefined,
-        pageCount: item.pageCount,
-        rating: item.rating,
+        // bookok-api는 값이 없으면 null을 내려준다. 화면 모델은 undefined로 통일한다
+        pageCount: item.pageCount ?? undefined,
+        rating: item.rating ?? undefined,
         purchaseUrl: item.buyUrl || undefined,
         description: detail.description || undefined,
         toc: detail.toc || undefined,
