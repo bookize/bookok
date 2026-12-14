@@ -6,21 +6,23 @@
 - 기획: [`docs/plan.md`](docs/plan.md) · 디자인: [`docs/Design.md`](docs/Design.md) · 인프라: [`infra/README.md`](infra/README.md)
 
 ## 구조 (npm workspaces 모노레포)
+> 백엔드는 이 저장소가 아니라 공용 백엔드 **bookok-api**(`bookize/bookok-api`, FastAPI)가 맡는다. 앱은 그 API(`/api/*`)를
+> 직접 호출하고, 계약의 기준은 bookok-api의 `openapi.json`이다. 옛 Hono API(`apps/api`)는 제거했다(커밋 `b38dd29`에서 볼 수 있다).
+
 | 경로 | 내용 |
 | :--- | :--- |
 | `apps/web` | Next.js 16 + Capacitor 8 앱 (FSD: `app → widgets → features → shared` 단방향) |
-| `apps/api` | Cloud Run API (Hono + TypeScript), `migrations/*.sql` |
-| `packages/shared` | 앱·API 공용 zod 스키마, 카테고리, 날짜 유틸 |
-| `infra` | Google Cloud 구성 (Terraform 예정) |
+| `packages/shared` | 앱 공용 zod 스키마(bookok-api 응답 모양)와 거기서 파생한 타입, 카테고리, 날짜 유틸 |
+| `infra` | Google Cloud 구성 (Terraform 예정). 백엔드 이전으로 일부는 더 쓰지 않는다([`infra/README.md`](infra/README.md)) |
 
 ## 반드시 지킬 것
 0. **서비스 경계.** 이 폴더(`bookok`)는 북콕 전용이다. 형제 서비스 폴더 `bookok_kids`(Supabase)는 수정하지 않고, 자녀 데이터·키즈 계정에 접근하지 않는다. 키즈 바로가기는 이동 링크만 둔다. 기존 도메인(`www.bookok.kr` 등)은 사용자 확인 없이 바꾸지 않는다.
-1. **사용자 데이터 쿼리는 `withUser()`로만.** API는 Firebase ID 토큰에서 얻은 사용자만 신뢰하고, 트랜잭션마다 `app.user_id`를 걸어 RLS가 한 번 더 막게 한다. 클라이언트가 보낸 user id는 믿지 않는다.
-2. **비밀값은 Secret Manager.** OpenAI·YES24·정보나루 키와 DB 비밀번호를 코드·Git·프론트 번들에 두지 않는다. 외부 API 호출은 `apps/api`에서만 한다. 서비스 계정 키 파일을 만들지 않는다.
+1. **사용자 식별은 서버가 한다.** 앱은 Firebase ID 토큰만 보내고(`shared/api/client.ts`) user id를 보내지 않는다. 사용자 데이터 격리(`user_id` 조건과 RLS)는 bookok-api가 책임진다.
+2. **비밀값은 앱에 두지 않는다.** OpenAI·YES24·정보나루 키와 DB 비밀번호를 코드·Git·프론트 번들에 두지 않는다. 외부 API 호출은 bookok-api에서만 한다. 서비스 계정 키 파일을 만들지 않는다.
 3. **날짜는 KST 달력 날짜.** 독서 기록의 `read_date`는 `date` 타입이고, 통계는 `read_date` 기준이다. 오늘 날짜는 `todayKst()`를 쓴다.
 4. **Supabase 의존성 금지.** 키즈에서 코드를 가져올 때 `@supabase/*` import를 남기지 않는다(CI가 검사).
 5. **웹(SSR)과 앱(static export) 양쪽 빌드를 깨지 않는다.** 네이티브 API는 `Capacitor.isNativePlatform()` 확인 후 호출.
-6. **DB 변경은 새 마이그레이션 파일로.** 기존 파일을 수정하지 않는다. 외래 키에는 인덱스를 둔다.
+6. **이 저장소에는 DB가 없다.** 스키마·마이그레이션은 bookok-api(Alembic)가 관리한다.
 7. 작업 후 `npm run typecheck && npm test`.
 
 ## 명령
@@ -29,7 +31,7 @@ npm install
 npm run build -w @bookok/shared   # 공용 패키지 먼저 빌드
 npm run typecheck
 npm test
-npm run dev:api                     # http://localhost:8080/healthz
+# 서버는 bookok-api 저장소에서: uv run uvicorn app.main:app --port 8080  (CORS_ORIGINS에 http://localhost:3000 포함)
 npm run dev -w @bookok/web          # http://localhost:3000
 npm run lint -w @bookok/web
 npm run build:web -w @bookok/web    # SSR

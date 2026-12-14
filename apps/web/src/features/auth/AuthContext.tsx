@@ -20,6 +20,11 @@ interface AuthContextType {
     isConfigured: boolean;
     signInWithGoogle: () => Promise<void>;
     signInWithApple: () => Promise<void>;
+    /**
+     * 지금 로그인한 방법(구글·애플)으로 다시 로그인한다. 탈퇴처럼 최근 로그인이 필요한 요청에서 서버가
+     * `reauth_required`(마지막 로그인이 5분을 넘음)를 돌려줄 때 쓴다. 사용자가 창을 닫으면 취소 오류가 난다.
+     */
+    reauthenticate: () => Promise<void>;
     signOut: () => Promise<void>;
 }
 
@@ -84,6 +89,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await FirebaseAuthentication.signInWithApple();
     }, []);
 
+    const reauthenticate = useCallback(async () => {
+        if (!initFirebase()) throw new Error("로그인 설정이 아직 준비되지 않았어요.");
+        const { user: current } = await FirebaseAuthentication.getCurrentUser();
+        if (current?.providerData.some((p) => p.providerId === "apple.com")) {
+            await FirebaseAuthentication.signInWithApple();
+        } else {
+            await FirebaseAuthentication.signInWithGoogle();
+        }
+        // 방금 로그인한 세션의 토큰으로 갱신해 두어, 바로 이어지는 요청이 새 로그인 시각을 쓰게 한다
+        await FirebaseAuthentication.getIdToken({ forceRefresh: true });
+    }, []);
+
     const signOut = useCallback(async () => {
         if (!isFirebaseConfigured) return;
         await FirebaseAuthentication.signOut();
@@ -91,8 +108,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }, []);
 
     const value = useMemo(
-        () => ({ user, isInitialized, isConfigured: isFirebaseConfigured, signInWithGoogle, signInWithApple, signOut }),
-        [user, isInitialized, signInWithGoogle, signInWithApple, signOut],
+        () => ({
+            user,
+            isInitialized,
+            isConfigured: isFirebaseConfigured,
+            signInWithGoogle,
+            signInWithApple,
+            reauthenticate,
+            signOut,
+        }),
+        [user, isInitialized, signInWithGoogle, signInWithApple, reauthenticate, signOut],
     );
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
