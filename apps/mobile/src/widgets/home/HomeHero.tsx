@@ -1,0 +1,30 @@
+import { Pressable, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import { BookMarked } from "lucide-react-native";
+import { useMockStore } from "@/shared/mock";
+import { SITE } from "@/shared/lib/site";
+
+/** 홈 상단 인사 + 책 기록하기 카드 */
+export default function HomeHero() {
+  const router = useRouter();
+  const { user } = useMockStore();
+  const name = user?.displayName?.split(" ")[0];
+  return (
+    <View className="px-5 pt-6">
+      <View className="rounded-[32px] border border-emerald-100 p-6" style={{ backgroundColor: "rgba(236,253,245,0.6)" }}>
+        <Text className="text-[13px] font-bold text-brand">{name ? `${name}님, 안녕하세요` : "안녕하세요"}</Text>
+        <Text className="mt-1 text-[24px] font-black leading-tight tracking-tight text-brand">{SITE.tagline}</Text>
+        <Pressable
+          onPress={() => router.push("/records")}
+          accessibilityRole="button"
+          accessibilityLabel="책 기록하기"
+          className="mt-5 self-start h-12 flex-row items-center gap-2 rounded-2xl bg-cta px-6 active:opacity-80"
+          style={{ shadowColor: "#16A34A", shadowOpacity: 0.2, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 }}
+        >
+          <BookMarked size={18} color="#fff" />
+          <Text className="text-[15px] font-bold text-white">책 기록하기</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}

@@ -1,0 +1,41 @@
+import "../global.css";
+import { useEffect, useRef } from "react";
+import { Stack, useRootNavigationState, usePathname, useRouter } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
+import { MockStoreProvider } from "@/shared/mock";
+import { ToastProvider } from "@/shared/ui";
+
+export const unstable_settings = { initialRouteName: "splash" };
+
+/** 앱은 항상 스플래시에서 시작한다(웹에서 "/" 로 열려도 한 번 스플래시를 거친다). */
+function SplashGate() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const navReady = !!useRootNavigationState()?.key;
+  const done = useRef(false);
+  useEffect(() => {
+    if (!navReady || done.current) return;
+    done.current = true;
+    if (pathname !== "/splash") router.replace("/splash");
+  }, [navReady, pathname, router]);
+  return null;
+}
+
+export default function RootLayout() {
+  return (
+    <SafeAreaProvider>
+      <MockStoreProvider>
+        <ToastProvider>
+          <StatusBar style="dark" />
+          <SplashGate />
+          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
+            <Stack.Screen name="splash" options={{ animation: "fade", gestureEnabled: false }} />
+            <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+            <Stack.Screen name="login" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
+          </Stack>
+        </ToastProvider>
+      </MockStoreProvider>
+    </SafeAreaProvider>
+  );
+}
