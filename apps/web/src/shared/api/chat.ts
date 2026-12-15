@@ -1,24 +1,33 @@
 /**
- * AI 사서 채팅 클라이언트 — 현재는 MOCK(데모) 응답기.
+ * AI 사서 채팅 클라이언트. 서버 `POST /api/v1/librarian/messages`(bookok-api, 로그인 필수)를 부른다.
  *
- * TODO(P4): 실제 API `POST /v1/chat` (apps/api, OpenAI + 내 기록 맥락)이 준비되면
- * 이 함수 본문을 `apiFetch<ChatReply>("/v1/chat", { method: "POST", body: { history, message } })`로 교체한다.
- * 시그니처(`sendChatMessage`)와 타입은 유지해 화면 코드는 바꾸지 않는다.
+ * 서버 주소(`NEXT_PUBLIC_API_BASE_URL`)가 없는 환경(로컬 개발)에서는 데모 응답기로 동작한다. 서버가 있는
+ * 환경에서 실패하면 데모 답변으로 숨기지 않고 `ChatApiError`로 알린다(화면이 종류별로 안내한다).
  *
- * 주의: 대화 내용은 저장·로깅하지 않는다. 아래 답변은 고정된 일반 문구이며 실제 책 정보를 만들어내지 않는다.
+ * 서버는 대화를 저장하지 않는다. 앱이 최근 대화를 `history`로 보내고(최근 20개, `toChatHistory`),
+ * 대화 내용은 앱에서도 저장·로깅하지 않는다.
  */
+import { classifyChatError, toChatHistory, type ChatFailure, type ChatTurn } from "@bookok/shared";
+import { ApiError, apiFetch } from "./client";
 
-export type ChatRole = "user" | "assistant";
-
-export interface ChatMessage {
-    role: ChatRole;
-    content: string;
-}
+export type { ChatRole } from "@bookok/shared";
+export type ChatMessage = ChatTurn;
 
 export interface ChatReply {
     content: string;
     /** true면 실제 AI가 아닌 데모 답변 */
     mock: boolean;
+}
+
+/** 서버 주소가 설정되지 않은 환경에서는 데모로 동작한다. 빌드 때 정해지는 값이다. */
+export const isChatMock = !process.env.NEXT_PUBLIC_API_BASE_URL;
+
+/** 서버가 응답하지 못했을 때. `failure.kind`로 화면이 다르게 다룬다. */
+export class ChatApiError extends Error {
+    constructor(public readonly failure: ChatFailure) {
+        super(failure.message);
+        this.name = "ChatApiError";
+    }
 }
 
 const MOCK_LABEL = "[데모 답변]";
@@ -37,8 +46,7 @@ function pickReply(message: string): string {
     return "질문 고마워요. 지금은 데모 화면이라 질문에 맞는 답변을 만들지는 못해요. 정식 오픈하면 책 추천, 독서 통계, 책 이야기를 함께 나눌 수 있어요.";
 }
 
-export async function sendChatMessage(history: ChatMessage[], message: string, signal?: AbortSignal): Promise<ChatReply> {
-    void history; // 실제 API에서는 대화 맥락으로 전송된다.
+async function mockReply(message: string, signal?: AbortSignal): Promise<ChatReply> {
     await new Promise<void>((resolve, reject) => {
         const timer = setTimeout(resolve, 700);
         signal?.addEventListener("abort", () => {
@@ -47,4 +55,22 @@ export async function sendChatMessage(history: ChatMessage[], message: string, s
         });
     });
     return { content: `${MOCK_LABEL} ${pickReply(message)}`, mock: true };
+}
+
+export async function sendChatMessage(history: ChatMessage[], message: string, signal?: AbortSignal): Promise<ChatReply> {
+    if (isChatMock) return mockReply(message, signal);
+
+    try {
+        const res = await apiFetch<{ content?: unknown }>("/api/v1/librarian/messages", {
+            method: "POST",
+            body: { message, history: toChatHistory(history) },
+            signal,
+        });
+        if (typeof res?.content !== "string" || !res.content.trim()) throw new ChatApiError(classifyChatError(502));
+        return { content: res.content, mock: false };
+    } catch (e) {
+        if (e instanceof ChatApiError) throw e;
+        if (e instanceof ApiError) throw new ChatApiError(classifyChatError(e.status, e.code));
+        throw e; // 중단(AbortError) 등은 그대로 던진다
+    }
 }

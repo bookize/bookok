@@ -3,31 +3,40 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, Send, Sparkles, RotateCcw } from "lucide-react";
-import { sendChatMessage, type ChatMessage } from "@shared/api/chat";
+import type { ChatFailure } from "@bookok/shared";
+import { sendChatMessage, ChatApiError, isChatMock, type ChatMessage } from "@shared/api/chat";
+import { useLoginModal } from "@features/auth/LoginModalContext";
 
 const MAX_LENGTH = 500;
-const SUGGESTIONS = ["안녕하세요", "다음에 읽을 책 추천해줘", "내 독서 통계 알려줘"];
+// 실제 AI 사서는 책 이름을 추천하지 않고 '추천' 탭으로 안내하므로, 실서버에서는 그 질문을 칩으로 두지 않는다.
+const SUGGESTIONS = isChatMock
+    ? ["안녕하세요", "다음에 읽을 책 추천해줘", "내 독서 통계 알려줘"]
+    : ["안녕하세요", "내 독서 통계 알려줘", "요즘 책이 잘 안 읽혀요"];
+const GENERIC_FAILURE: ChatFailure = { kind: "retry", message: "답변을 받지 못했어요." };
 
 export default function ChatScreen() {
     const router = useRouter();
+    const { openLoginModal } = useLoginModal();
     const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [input, setInput] = useState("");
     const [sending, setSending] = useState(false);
-    const [failedText, setFailedText] = useState<string | null>(null);
+    const [failure, setFailure] = useState<{ text: string; info: ChatFailure } | null>(null);
+    // 하루 한도를 다 쓰면 오늘은 더 보내도 소용없다. 입력을 막고 안내만 남긴다.
+    const [limitReached, setLimitReached] = useState(false);
     const endRef = useRef<HTMLDivElement>(null);
     const abortRef = useRef<AbortController | null>(null);
 
     useEffect(() => {
         endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-    }, [messages, sending, failedText]);
+    }, [messages, sending, failure]);
 
     useEffect(() => () => abortRef.current?.abort(), []);
 
     const send = useCallback(
         async (raw: string, history: ChatMessage[]) => {
             const text = raw.trim().slice(0, MAX_LENGTH);
-            if (!text || sending) return;
-            setFailedText(null);
+            if (!text || sending || limitReached) return;
+            setFailure(null);
             setSending(true);
             const controller = new AbortController();
             abortRef.current = controller;
@@ -36,17 +45,19 @@ export default function ChatScreen() {
                 setMessages((prev) => [...prev, { role: "assistant", content: reply.content }]);
             } catch (e) {
                 if ((e as { name?: string })?.name === "AbortError") return;
-                setFailedText(text);
+                const info = e instanceof ChatApiError ? e.failure : GENERIC_FAILURE;
+                if (info.kind === "limit") setLimitReached(true);
+                setFailure({ text, info });
             } finally {
                 setSending(false);
             }
         },
-        [sending],
+        [sending, limitReached],
     );
 
     const submit = (raw: string) => {
         const text = raw.trim();
-        if (!text || sending) return;
+        if (!text || sending || limitReached) return;
         const history = messages;
         setMessages((prev) => [...prev, { role: "user", content: text.slice(0, MAX_LENGTH) }]);
         setInput("");
@@ -54,9 +65,9 @@ export default function ChatScreen() {
     };
 
     const retry = () => {
-        if (!failedText) return;
+        if (!failure) return;
         // 실패한 사용자 메시지는 이미 목록에 있으므로 그 직전까지를 맥락으로 쓴다.
-        void send(failedText, messages.slice(0, -1));
+        void send(failure.text, messages.slice(0, -1));
     };
 
     return (
@@ -71,16 +82,20 @@ export default function ChatScreen() {
                         <ChevronLeft size={26} />
                     </button>
                     <span className="font-black text-[16px] tracking-tight">북콕 AI 사서</span>
-                    <span className="ml-2 rounded-full bg-[#FACC15]/30 px-2 py-0.5 text-[11px] font-bold text-[#2E5A44]">
-                        데모 · 준비 중
-                    </span>
+                    {isChatMock && (
+                        <span className="ml-2 rounded-full bg-[#FACC15]/30 px-2 py-0.5 text-[11px] font-bold text-[#2E5A44]">
+                            데모 · 준비 중
+                        </span>
+                    )}
                 </div>
             </header>
 
             <div className="flex-1 overflow-y-auto" role="log" aria-live="polite" aria-label="대화 내용">
                 <div className="max-w-[640px] mx-auto px-4 py-4 space-y-3">
                     <p className="rounded-xl bg-[#2E5A44]/5 px-3 py-2 text-[12px] leading-relaxed text-[#2E5A44]">
-                        지금은 미리보기 단계예요. 답변은 정해진 데모 문구이며 실제 AI 답변이 아니에요. 대화 내용은 저장되지 않아요.
+                        {isChatMock
+                            ? "지금은 미리보기 단계예요. 답변은 정해진 데모 문구이며 실제 AI 답변이 아니에요. 대화 내용은 저장되지 않아요."
+                            : "AI 사서는 내 독서 기록 요약(권수·평점·분야)을 참고해 답해요. 책 추천은 '추천' 탭을 이용해 주세요. 대화 내용은 저장되지 않아요."}
                     </p>
 
                     {messages.length === 0 && (
@@ -118,16 +133,25 @@ export default function ChatScreen() {
                         </div>
                     )}
 
-                    {failedText && (
+                    {failure && (
                         <div className="flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
-                            <span>답변을 받지 못했어요.</span>
-                            <button
-                                onClick={retry}
-                                className="min-h-11 inline-flex items-center gap-1 px-3 font-bold"
-                                aria-label="다시 시도"
-                            >
-                                <RotateCcw size={16} /> 다시 시도
-                            </button>
+                            <span>{failure.info.message}</span>
+                            <div className="flex shrink-0 items-center">
+                                {failure.info.kind === "login" && (
+                                    <button onClick={openLoginModal} className="min-h-11 px-3 font-bold" aria-label="로그인">
+                                        로그인
+                                    </button>
+                                )}
+                                {(failure.info.kind === "retry" || failure.info.kind === "login") && (
+                                    <button
+                                        onClick={retry}
+                                        className="min-h-11 inline-flex items-center gap-1 px-3 font-bold"
+                                        aria-label="다시 시도"
+                                    >
+                                        <RotateCcw size={16} /> 다시 시도
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     )}
                     <div ref={endRef} />
@@ -162,14 +186,15 @@ export default function ChatScreen() {
                             }}
                             rows={1}
                             maxLength={MAX_LENGTH}
-                            placeholder="궁금한 책 이야기를 해보세요"
+                            disabled={limitReached}
+                            placeholder={limitReached ? "오늘은 더 이야기할 수 없어요" : "궁금한 책 이야기를 해보세요"}
                             aria-label="메시지 입력"
                             enterKeyHint="send"
                             className="flex-1 min-h-11 max-h-32 resize-none rounded-xl bg-gray-100 px-4 py-2.5 text-base text-gray-900 outline-none focus:ring-2 focus:ring-[#16A34A]"
                         />
                         <button
                             onClick={() => submit(input)}
-                            disabled={!input.trim() || sending}
+                            disabled={!input.trim() || sending || limitReached}
                             className="min-w-11 min-h-11 flex items-center justify-center rounded-xl bg-[#16A34A] text-white disabled:opacity-50 disabled:cursor-not-allowed"
                             aria-label="보내기"
                         >
