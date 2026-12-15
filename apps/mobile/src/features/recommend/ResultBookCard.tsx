@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import { Check, ExternalLink } from "lucide-react-native";
 import { BookCover } from "@/shared/ui";
+import { sendFeedback, trackBuyClick } from "./api";
 import type { RecommendItem, Vote } from "./types";
 
 const VOTES: { value: Vote; label: string }[] = [
@@ -15,22 +16,28 @@ const CARD_SHADOW = { shadowColor: "#000", shadowOpacity: 0.03, shadowRadius: 20
 
 interface Props {
   rank: number;
+  requestId: string;
   item: RecommendItem;
 }
 
-export default function ResultBookCard({ rank, item }: Props) {
-  // 피드백은 화면 안에서만 유지한다(목업: 서버 전송 없음).
+export default function ResultBookCard({ rank, requestId, item }: Props) {
   const [vote, setVote] = useState<Vote | null>(null);
 
   const openStore = () => {
+    trackBuyClick(requestId, item.isbn);
     void WebBrowser.openBrowserAsync(item.buyUrl);
+  };
+
+  const onVote = (v: Vote) => {
+    setVote(v);
+    void sendFeedback(requestId, item.isbn, v);
   };
 
   return (
     <View className="bg-white rounded-[28px] border border-gray-100 p-5" style={CARD_SHADOW}>
       <View className="flex-row gap-4">
         <View className="w-24">
-          <BookCover book={{ title: item.title, author: item.author, coverColor: item.coverColor }} size="sm" />
+          <BookCover book={{ title: item.title, author: item.author, coverColor: item.coverColor, coverUrl: item.coverUrl }} size="sm" />
           <View className="absolute left-1.5 top-1.5 w-6 h-6 rounded-full bg-highlight items-center justify-center">
             <Text className="text-xs font-black text-ink">{rank}</Text>
           </View>
@@ -69,7 +76,7 @@ export default function ResultBookCard({ rank, item }: Props) {
               <Pressable
                 key={o.value}
                 disabled={vote !== null}
-                onPress={() => setVote(o.value)}
+                onPress={() => onVote(o.value)}
                 accessibilityRole="button"
                 accessibilityState={{ selected, disabled: vote !== null }}
                 className={`min-h-[44px] px-3.5 rounded-full border flex-row items-center gap-1 active:opacity-80 ${

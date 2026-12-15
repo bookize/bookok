@@ -3,7 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { AppHeader, EmptyState, Screen, Skeleton } from "@/shared/ui";
-import { api, type MockBook } from "@/shared/mock";
+import { type MockBook } from "@/shared/mock";
+import { catalog } from "@/shared/api";
 import BookList from "@/features/books/BookList";
 import Yes24Attribution from "@/features/books/Yes24Attribution";
 
@@ -40,7 +41,7 @@ export default function SearchScreen() {
     if (!q) return;
     let alive = true;
     // 목업: '오류' 검색어는 오류 상태를 보여준다.
-    const request = q === "오류" ? new Promise<MockBook[]>((_, reject) => setTimeout(() => reject(new Error("mock")), 300)) : api.searchBooks(q);
+    const request = q === "오류" ? new Promise<MockBook[]>((_, reject) => setTimeout(() => reject(new Error("mock")), 300)) : catalog.searchBooks(q);
     request
       .then((res) => alive && (setShown(PAGE_SIZE), setResult({ key, books: res, failed: false })))
       .catch(() => alive && (setShown(PAGE_SIZE), setResult({ key, books: [], failed: true })));

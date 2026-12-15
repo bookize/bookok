@@ -3,7 +3,8 @@ import { Pressable, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BookMarked, ChevronDown, SearchX } from "lucide-react-native";
 import { AppHeader, BookCover, EmptyState, Screen, Skeleton, Stars } from "@/shared/ui";
-import { api, categoryName, useMockStore, type MockBook } from "@/shared/mock";
+import { categoryName, useMockStore, type MockBook } from "@/shared/mock";
+import { catalog } from "@/shared/api";
 import { formatDateKo } from "@/shared/lib/date";
 import RecordSheet from "@/features/records/RecordSheet";
 import Yes24PurchaseButton from "@/features/books/Yes24PurchaseButton";
@@ -23,7 +24,7 @@ export default function BookScreen() {
   useEffect(() => {
     if (!isbn) return;
     let alive = true;
-    api
+    catalog
       .getBook(isbn)
       .then((b) => alive && setResult({ isbn, book: b }))
       .catch(() => alive && setResult({ isbn, book: null }));

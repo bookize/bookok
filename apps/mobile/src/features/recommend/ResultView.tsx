@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { ChevronLeft } from "lucide-react-native";
+import { LIVE_API } from "@/shared/api";
+import { describeRecommendError, fetchRecommendations } from "./api";
 import { AGE_OPTIONS, KDC_OPTIONS, PAGE_LABEL } from "./constants";
-import { fetchMockRecommendations } from "./mock";
 import { loadRequest, saveRequest } from "./request-store";
 import ResultBookCard from "./ResultBookCard";
 import { ConcernNotAppliedBanner, DemoBadge, ResultEmpty, ResultError, ResultLoading, ResultNoRequest } from "./ResultStates";
@@ -19,12 +20,12 @@ export default function ResultView() {
 
   const start = useCallback((req: RecommendRequest) => {
     const id = ++runId.current;
-    fetchMockRecommendations(req)
+    fetchRecommendations(req)
       .then((response) => {
         if (id === runId.current) setState({ status: "done", response });
       })
-      .catch(() => {
-        if (id === runId.current) setState({ status: "error", message: "알 수 없는 문제가 생겼어요. 다시 시도해 주세요." });
+      .catch((err) => {
+        if (id === runId.current) setState({ status: "error", message: describeRecommendError(err) });
       });
   }, []);
 
@@ -67,7 +68,7 @@ export default function ResultView() {
           <ChevronLeft size={18} color="#2E5A44" />
           <Text className="text-sm font-semibold text-brand">조건 바꾸기</Text>
         </Pressable>
-        <DemoBadge />
+        {LIVE_API ? null : <DemoBadge />}
       </View>
 
       {state.status === "loading" ? <ResultLoading /> : null}
@@ -98,7 +99,7 @@ export default function ResultView() {
           ) : (
             <View className="gap-4">
               {items.map((item, i) => (
-                <ResultBookCard key={item.isbn} rank={i + 1} item={item} />
+                <ResultBookCard key={item.isbn} rank={i + 1} requestId={state.response.requestId} item={item} />
               ))}
             </View>
           )}

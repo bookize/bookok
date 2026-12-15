@@ -3,6 +3,7 @@ import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, 
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Send, Sparkles } from "lucide-react-native";
+import { bookokApi, describeError, LIBRARIAN_API_LIVE } from "@/shared/api";
 import { MAX_LENGTH, SUGGESTIONS, replyTo, type ChatMessage } from "./mock";
 
 function Dot({ delay }: { delay: number }) {
@@ -39,9 +40,22 @@ export default function ChatView() {
   const submit = (raw: string) => {
     const text = raw.trim().slice(0, MAX_LENGTH);
     if (!text || sending) return;
+    const history = messages.slice(-20).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
     setMessages((prev) => [...prev, { id: nextId.current++, role: "user", content: text }]);
     setInput("");
     setSending(true);
+    if (LIBRARIAN_API_LIVE) {
+      bookokApi
+        .sendLibrarianMessage({ message: text, history })
+        .then((res) => {
+          setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: res.content }]);
+        })
+        .catch((err) => {
+          setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: describeError(err) }]);
+        })
+        .finally(() => setSending(false));
+      return;
+    }
     timer.current = setTimeout(() => {
       setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: replyTo(text) }]);
       setSending(false);
@@ -61,9 +75,11 @@ export default function ChatView() {
           <Text accessibilityRole="header" className="text-[16px] font-black tracking-tight text-ink">
             북콕 AI 사서
           </Text>
-          <View className="ml-2 rounded-full bg-highlight/30 px-2 py-0.5">
-            <Text className="text-[11px] font-bold text-brand">데모 · 준비 중</Text>
-          </View>
+          {LIBRARIAN_API_LIVE ? null : (
+            <View className="ml-2 rounded-full bg-highlight/30 px-2 py-0.5">
+              <Text className="text-[11px] font-bold text-brand">데모 · 준비 중</Text>
+            </View>
+          )}
         </View>
       </View>
 
@@ -77,7 +93,11 @@ export default function ChatView() {
         accessibilityLabel="대화 내용"
       >
         <View className="rounded-xl bg-brand/5 px-3 py-2">
-          <Text className="text-[12px] leading-relaxed text-brand">지금은 미리보기 단계예요. 답변은 정해진 데모 문구이며 실제 AI 답변이 아니에요. 대화 내용은 저장되지 않아요.</Text>
+          <Text className="text-[12px] leading-relaxed text-brand">
+            {LIBRARIAN_API_LIVE
+              ? "대화 내용은 서버에 저장되지 않아요. 하루 30회까지 이용할 수 있어요."
+              : "지금은 미리보기 단계예요. 답변은 정해진 데모 문구이며 실제 AI 답변이 아니에요. 대화 내용은 저장되지 않아요."}
+          </Text>
         </View>
 
         {messages.length === 0 ? (
