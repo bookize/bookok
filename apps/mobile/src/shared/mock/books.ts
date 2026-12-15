@@ -1,8 +1,17 @@
 import { BOOKS } from "./data";
 import type { MockBook, MockShelf } from "./types";
 
+const dynamicBooks = new Map<string, MockBook>();
+
+/** 실제 API 에서 받은 책을 메모리 캐시에 등록해 기록 시트 등이 동기로 찾을 수 있게 한다. */
+export function registerBooks(books: MockBook[]): void {
+  for (const b of books) {
+    if (b.isbn13) dynamicBooks.set(b.isbn13, b);
+  }
+}
+
 export function getBook(isbn13: string): MockBook | undefined {
-  return BOOKS.find((b) => b.isbn13 === isbn13);
+  return dynamicBooks.get(isbn13) ?? BOOKS.find((b) => b.isbn13 === isbn13);
 }
 
 /** 제목·저자·출판사 부분 일치 검색 (공백 무시, 대소문자 무시) */

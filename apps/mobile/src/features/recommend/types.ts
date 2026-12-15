@@ -19,6 +19,7 @@ export interface RecommendItem {
   reasonType: "llm" | "template";
   buyUrl: string;
   coverColor: string;
+  coverUrl?: string;
 }
 
 export interface RelaxSuggestion {

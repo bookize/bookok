@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { View } from "react-native";
 import { BookShelf } from "@/shared/ui";
-import { api, type MockShelf } from "@/shared/mock";
+import { type MockShelf } from "@/shared/mock";
+import { catalog } from "@/shared/api";
 
 export interface HomeShelvesProps {
   /** 바뀌면 다시 불러온다 (당겨서 새로고침) */
@@ -16,7 +17,7 @@ export default function HomeShelves({ refreshKey = 0, onLoaded }: HomeShelvesPro
 
   const load = useCallback(() => {
     let alive = true;
-    api
+    catalog
       .homeShelves()
       .then((s) => alive && (setShelves(s), setFailed(false)))
       .catch(() => alive && setFailed(true))
