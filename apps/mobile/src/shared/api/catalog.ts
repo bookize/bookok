@@ -63,11 +63,21 @@ function remember<T extends MockBook | MockBook[]>(books: T): T {
   return books;
 }
 
+/** 검색 한 쪽의 결과. `total`은 서버가 센 전체 권수다(목 모드는 전부 한 번에 주므로 책 수와 같다). */
+export interface SearchPage {
+  books: MockBook[];
+  total: number;
+  page: number;
+}
+
 export const catalog = {
-  searchBooks: async (q: string, page = 1): Promise<MockBook[]> => {
-    if (!LIVE_API) return mockApi.searchBooks(q);
+  searchBooks: async (q: string, page = 1): Promise<SearchPage> => {
+    if (!LIVE_API) {
+      const books = await mockApi.searchBooks(q);
+      return { books, total: books.length, page: 1 };
+    }
     const res = await searchBooks(q, page);
-    return remember(res.items.map(toBook));
+    return { books: remember(res.items.map(toBook)), total: res.totalResults, page: res.page };
   },
 
   getBook: async (isbn13: string): Promise<MockBook | null> => {

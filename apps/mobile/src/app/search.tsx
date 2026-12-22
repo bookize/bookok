@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { AppHeader, EmptyState, Screen, Skeleton } from "@/shared/ui";
 import { type MockBook } from "@/shared/mock";
-import { catalog } from "@/shared/api";
+import { catalog, describeError, type SearchPage } from "@/shared/api";
 import BookList from "@/features/books/BookList";
 import Yes24Attribution from "@/features/books/Yes24Attribution";
 
 const PAGE_SIZE = 10;
+/** 서버가 받는 검색 쪽 번호의 최댓값(`page` ≤ 100, 101쪽부터 400). 쪽 크기 10이면 최대 1,000권까지 볼 수 있다. */
+const SERVER_MAX_PAGE = 100;
 
 function ResultSkeleton() {
   return (
@@ -35,16 +37,22 @@ export default function SearchScreen() {
   const [shown, setShown] = useState(PAGE_SIZE);
   const [retry, setRetry] = useState(0);
   const key = `${q}#${retry}`;
-  const [result, setResult] = useState<{ key: string; books: MockBook[]; failed: boolean } | null>(null);
+  const keyRef = useRef(key);
+  useEffect(() => {
+    keyRef.current = key;
+  }, [key]);
+  const [result, setResult] = useState<{ key: string; books: MockBook[]; total: number; page: number; failed: boolean } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!q) return;
     let alive = true;
     // 목업: '오류' 검색어는 오류 상태를 보여준다.
-    const request = q === "오류" ? new Promise<MockBook[]>((_, reject) => setTimeout(() => reject(new Error("mock")), 300)) : catalog.searchBooks(q);
+    const request = q === "오류" ? new Promise<SearchPage>((_, reject) => setTimeout(() => reject(new Error("mock")), 300)) : catalog.searchBooks(q);
     request
-      .then((res) => alive && (setShown(PAGE_SIZE), setResult({ key, books: res, failed: false })))
-      .catch(() => alive && (setShown(PAGE_SIZE), setResult({ key, books: [], failed: true })));
+      .then((res) => alive && (setShown(PAGE_SIZE), setMoreError(null), setResult({ key, books: res.books, total: res.total, page: res.page, failed: false })))
+      .catch(() => alive && (setShown(PAGE_SIZE), setMoreError(null), setResult({ key, books: [], total: 0, page: 1, failed: true })));
     return () => {
       alive = false;
     };
@@ -55,8 +63,41 @@ export default function SearchScreen() {
   const error = result?.failed && !loading ? "잠시 후 다시 시도해주세요." : null;
 
   const open = useCallback((book: MockBook) => router.push({ pathname: "/book", params: { isbn: book.isbn13 } }), [router]);
-  const total = books.length;
+  // 서버가 센 전체 권수. 다만 받을 수 있는 건 SERVER_MAX_PAGE쪽까지다.
+  const total = result?.total ?? 0;
+  const reachable = Math.min(total, SERVER_MAX_PAGE * PAGE_SIZE);
   const visible = books.slice(0, shown);
+  const hasMore = visible.length < reachable;
+  const capped = total > reachable && !hasMore;
+
+  const loadMore = useCallback(async () => {
+    if (!result || loadingMore) return;
+    // 이미 받아 둔 책이 남아 있으면 서버를 부르지 않고 더 보여 준다(목 모드는 항상 이 경우다).
+    if (books.length > shown) {
+      setShown((n) => n + PAGE_SIZE);
+      return;
+    }
+    if (result.page >= SERVER_MAX_PAGE) return;
+    const startKey = result.key;
+    setLoadingMore(true);
+    setMoreError(null);
+    try {
+      const next = await catalog.searchBooks(q, result.page + 1);
+      if (keyRef.current !== startKey) return; // 기다리는 사이 검색어가 바뀌었다
+      setResult((prev) => {
+        if (!prev || prev.key !== startKey) return prev;
+        const seen = new Set(prev.books.map((b) => b.isbn13));
+        const added = next.books.filter((b) => !seen.has(b.isbn13));
+        // 빈 쪽이 오면 더 받을 책이 없다. 전체 권수를 받은 수로 줄여 버튼이 계속 남지 않게 한다.
+        return { ...prev, books: [...prev.books, ...added], page: next.page, total: next.books.length === 0 ? prev.books.length : prev.total };
+      });
+      setShown((n) => n + PAGE_SIZE);
+    } catch (err) {
+      if (keyRef.current === startKey) setMoreError(describeError(err));
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [result, loadingMore, books.length, shown, q]);
 
   return (
     <Screen header={<AppHeader back title="검색" hideSearch={false} defaultQuery={q} />} contentClassName="px-4 py-8 min-h-[600px]">
@@ -82,15 +123,24 @@ export default function SearchScreen() {
           ) : (
             <>
               <BookList books={visible} onSelectBook={open} />
-              {visible.length < total ? (
+              {hasMore ? (
                 <Pressable
-                  onPress={() => setShown((n) => n + PAGE_SIZE)}
+                  onPress={loadMore}
+                  disabled={loadingMore}
                   accessibilityRole="button"
                   accessibilityLabel="검색 결과 더 보기"
                   className="mt-8 h-12 items-center justify-center rounded-2xl border border-gray-200 bg-white active:opacity-80"
                 >
-                  <Text className="text-[14px] font-bold text-gray-700">더 보기 ({total - visible.length}권 남음)</Text>
+                  <Text className="text-[14px] font-bold text-gray-700">
+                    {loadingMore ? "불러오는 중..." : `더 보기 (${(reachable - visible.length).toLocaleString()}권 남음)`}
+                  </Text>
                 </Pressable>
+              ) : null}
+              {moreError ? <Text className="mt-3 text-center text-sm text-gray-500">{moreError}</Text> : null}
+              {capped ? (
+                <Text className="mt-6 text-center text-xs text-gray-400">
+                  검색 결과가 많아 처음 {reachable.toLocaleString()}권까지만 볼 수 있어요. 검색어를 더 구체적으로 입력해 보세요.
+                </Text>
               ) : null}
             </>
           )}
