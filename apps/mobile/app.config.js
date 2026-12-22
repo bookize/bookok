@@ -3,7 +3,8 @@
  *
  * Firebase 설정 파일(google-services.json, GoogleService-Info.plist)은 저장소에 올리지 않는다(.gitignore).
  *  - 로컬: apps/mobile/ 아래에 둔다.
- *  - EAS 빌드: 파일 환경변수 GOOGLE_SERVICES_JSON, GOOGLE_SERVICES_PLIST(파일 경로가 들어온다)로 넣는다.
+ *  - EAS 빌드: EAS 파일 환경변수 GOOGLE_SERVICES_JSON, GOOGLE_SERVICE_INFO_PLIST(값으로 파일 경로가 들어온다)로 넣는다.
+ *    이름은 EAS 프로젝트(production·preview·development)에 이미 등록된 것과 같아야 한다(bookok#28).
  * 파일이 없으면 Firebase 플러그인을 넣지 않는다. 플러그인은 파일 경로가 없으면 prebuild를 실패시키기 때문이다.
  * 이때 앱은 목업 로그인으로 동작한다(src/shared/auth).
  */
@@ -11,7 +12,7 @@ const fs = require("fs");
 const path = require("path");
 
 const ANDROID_FILE = process.env.GOOGLE_SERVICES_JSON || "./google-services.json";
-const IOS_FILE = process.env.GOOGLE_SERVICES_PLIST || "./GoogleService-Info.plist";
+const IOS_FILE = process.env.GOOGLE_SERVICE_INFO_PLIST || "./GoogleService-Info.plist";
 const PACKAGE = "com.bookok.reader";
 
 function read(file) {
