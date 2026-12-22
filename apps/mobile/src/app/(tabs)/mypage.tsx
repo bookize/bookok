@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { LogOut, Trash2, UserRound } from "lucide-react-native";
-import { useMockStore } from "@/shared/mock";
+import { FIREBASE_READY, useAuth } from "@/shared/auth";
 import { AppHeader, ConfirmDialog, EmptyState, Screen, useToast } from "@/shared/ui";
 import KidsShortcutCard from "@/features/mypage/KidsShortcutCard";
 import ProfileCard from "@/features/mypage/ProfileCard";
@@ -12,22 +12,33 @@ import SettingsList from "@/features/mypage/SettingsList";
 export default function MyPageScreen() {
   const router = useRouter();
   const toast = useToast();
-  const { user, signOut } = useMockStore();
+  const { user, signOut } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const onSignOut = () => {
-    signOut();
-    toast.info("로그아웃했어요");
-    router.replace("/");
+  const onSignOut = async () => {
+    try {
+      await signOut();
+      toast.info("로그아웃했어요");
+      router.replace("/");
+    } catch {
+      toast.error("로그아웃하지 못했어요. 잠시 후 다시 시도해 주세요.");
+    }
   };
 
   const onDeleteAccount = () => {
     if (deleting) return;
+    if (FIREBASE_READY) {
+      // 실제 로그인에서는 서버에 탈퇴를 요청해야 한다(앱 #17: 5분 이내 재로그인, Apple은 authorizationCode).
+      // 연결하기 전에는 삭제한 것처럼 보이지 않게 막는다.
+      setDeleteOpen(false);
+      toast.info("계정 삭제는 아직 연결되지 않았어요.");
+      return;
+    }
     setDeleting(true);
     // 목업: 실제 삭제 요청 없이 로컬 데이터와 로그인 상태만 초기화한다.
     setTimeout(() => {
-      signOut();
+      void signOut();
       setDeleting(false);
       setDeleteOpen(false);
       toast.success("계정과 모든 기록을 삭제했어요.");

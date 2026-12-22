@@ -3,7 +3,7 @@ import { Image, Pressable, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Search, X } from "lucide-react-native";
-import { useMockStore } from "../mock/store";
+import { useAuth } from "../auth";
 import { COLORS, SITE } from "../lib/site";
 
 export interface AppHeaderProps {
@@ -21,7 +21,7 @@ export interface AppHeaderProps {
 export default function AppHeader({ defaultQuery = "", back = false, title, hideSearch = false }: AppHeaderProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useMockStore();
+  const { user } = useAuth();
   const [query, setQuery] = useState(defaultQuery);
   const [open, setOpen] = useState(false);
 

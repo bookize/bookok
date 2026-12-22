@@ -1,13 +1,13 @@
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { BookMarked } from "lucide-react-native";
-import { useMockStore } from "@/shared/mock";
+import { useAuth } from "@/shared/auth";
 import { SITE } from "@/shared/lib/site";
 
 /** 홈 상단 인사 + 책 기록하기 카드 */
 export default function HomeHero() {
   const router = useRouter();
-  const { user } = useMockStore();
+  const { user } = useAuth();
   const name = user?.displayName?.split(" ")[0];
   return (
     <View className="px-5 pt-6">

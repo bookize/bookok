@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Polyline } from "react-native-svg";
 import { useRouter } from "expo-router";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { useMockStore } from "@/shared/mock";
+import { useAuth } from "@/shared/auth";
 
 const INK = "#1A1A1A";
 const INACTIVE = "#999999";
@@ -70,7 +70,7 @@ const TABS = [
 export default function BottomTabBar({ state, navigateToTab }: BottomTabBarProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { user } = useMockStore();
+  const { user } = useAuth();
   const activeRoute = state.routes[state.index]?.name;
 
   const go = (route: string) => {
