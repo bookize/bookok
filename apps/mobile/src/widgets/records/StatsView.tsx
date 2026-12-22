@@ -1,12 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import { BarChart3 } from "lucide-react-native";
+import { BarChart3, WifiOff } from "lucide-react-native";
 import { EmptyState, Skeleton } from "@/shared/ui";
-import { categoryName, useMockStore, type StatsParams, type StatsPeriod, type StatsResponse } from "@/shared/mock";
+import { categoryName } from "@/shared/mock";
+import { describeLoadError, useStats, type StatsData, type StatsQuery } from "@/shared/records";
 import { todayKst } from "@/shared/lib/date";
 import OptionPicker from "./OptionPicker";
-import { useInitialLoading } from "./useFakeLoading";
+
+type StatsPeriod = StatsQuery["period"];
 
 const PERIODS: { id: StatsPeriod; label: string }[] = [
   { id: "year", label: "연" },
@@ -23,16 +25,16 @@ function bucketLabel(key: string): string {
 
 export default function StatsView() {
   const router = useRouter();
-  const { computeStats } = useMockStore();
-  const loading = useInitialLoading();
   const today = todayKst();
   const [period, setPeriod] = useState<StatsPeriod>("year");
   const [year, setYear] = useState(Number(today.slice(0, 4)));
   const [month, setMonth] = useState(Number(today.slice(5, 7)));
 
-  const params: StatsParams = period === "all" ? { period } : period === "year" ? { period, year } : { period, year, month };
-  const stats = computeStats(params);
-  const yearOptions = [...new Set([...computeStats({ period: "all" }).availableYears, year])].sort((a, b) => b - a);
+  const query: StatsQuery = period === "all" ? { period } : period === "year" ? { period, year } : { period, year, month };
+  const { stats, loading, error, reload } = useStats(query);
+  // 연도 선택지는 기록이 있는 연도(전체 통계의 availableYears)다. 지금 고른 연도는 기록이 없어도 남겨 둔다.
+  const { stats: allStats } = useStats({ period: "all" });
+  const yearOptions = [...new Set([...(allStats?.availableYears ?? []), year])].sort((a, b) => b - a);
 
   return (
     <View>
@@ -73,6 +75,8 @@ export default function StatsView() {
             </View>
             <Skeleton className="h-52 rounded-[28px]" />
           </View>
+        ) : !stats ? (
+          <EmptyState icon={WifiOff} title="통계를 불러오지 못했어요" description={describeLoadError(error)} actionLabel="다시 시도" onAction={reload} />
         ) : stats.totalCount === 0 ? (
           <EmptyState icon={BarChart3} title="이 기간에 기록이 없어요" description={"책을 기록하면 여기에서\n독서 통계를 볼 수 있어요."} actionLabel="책 찾아보기" onAction={() => router.push("/search")} />
         ) : (
@@ -105,7 +109,7 @@ function SummaryCard({ label, value }: { label: string; value: string }) {
   );
 }
 
-function StatsBody({ stats }: { stats: StatsResponse }) {
+function StatsBody({ stats }: { stats: StatsData }) {
   const maxBucket = Math.max(1, ...stats.buckets.map((b) => b.count));
   const maxRating = Math.max(1, ...stats.ratingDistribution.map((r) => r.count));
   const dense = stats.buckets.length > 14;
@@ -117,7 +121,8 @@ function StatsBody({ stats }: { stats: StatsResponse }) {
       <View className="flex-row gap-3">
         <SummaryCard label="읽은 책" value={`${stats.totalCount}권`} />
         <SummaryCard label="평균 평점" value={stats.avgRating != null ? stats.avgRating.toFixed(1) : "-"} />
-        <SummaryCard label="읽은 쪽수" value={stats.totalPages > 0 ? `${stats.totalPages.toLocaleString("ko-KR")}쪽` : "-"} />
+        {/* 서버 통계에는 읽은 쪽수가 없다. byCategory는 많이 읽은 순으로 온다. */}
+        <SummaryCard label="많이 읽은 분야" value={stats.byCategory[0] ? categoryName(stats.byCategory[0].category) : "-"} />
       </View>
 
       {stats.totalCount < 3 ? (
