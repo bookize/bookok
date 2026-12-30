@@ -188,7 +188,8 @@ export function postConsent(body: { type: string; version: string }): Promise<Ap
 export interface ApiRecordBook {
   id: string;
   isbn13: string | null;
-  title: string;
+  /** 예스24를 쓸 수 없어 책 정보를 채우지 못하면 null이다. */
+  title: string | null;
   authors: string[];
   publisher: string | null;
   coverUrl: string | null;
@@ -208,7 +209,7 @@ export interface ApiRecordItem {
 }
 
 export function listRecords(
-  query: { year?: number; month?: number; category?: CategoryCode; limit?: number; cursor?: string } = {},
+  query: { year?: number; month?: number; category?: CategoryCode; isbn13?: string; limit?: number; cursor?: string } = {},
 ): Promise<{ items: ApiRecordItem[]; nextCursor: string | null }> {
   return request(`${P}/reading-records`, { auth: true, query });
 }
@@ -266,15 +267,17 @@ export function deleteManualBook(id: string): Promise<void> {
 }
 
 export interface ApiStatsResponse {
-  period: { kind: "all" | "year" | "month"; year?: number | null; month?: number | null };
+  period: { period: "all" | "year" | "month"; year?: number | null; month?: number | null };
   totalCount: number;
   avgRating: number | null;
-  buckets: { key: string; label: string; count: number }[];
+  /** year → "01"~"12", month → "01"~말일, all → 연도("2025"). 기록이 없는 구간도 count 0으로 온다. */
+  buckets: { key: string; count: number }[];
   byCategory: { category: CategoryCode; count: number; ratio: number }[];
   ratingDistribution: { rating: number; count: number }[];
   availableYears: number[];
 }
 
+/** 서버는 읽은 쪽수 합계를 주지 않는다(`totalPages` 없음). */
 export function getStats(query: { period: "all" | "year" | "month"; year?: number; month?: number }): Promise<ApiStatsResponse> {
   return request(USE_V1_API ? "/api/v1/reading-records/stats" : "/api/stats", { auth: true, query });
 }

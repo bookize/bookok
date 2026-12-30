@@ -9,7 +9,8 @@ import { LIVE_API } from "./config";
 import { ApiError } from "./http";
 
 const COVER_COLORS = ["#2E5A44", "#3B6E8F", "#8A5A44", "#5B4B8A", "#A0522D", "#2F4F4F", "#6B8E23", "#7A4069"];
-function coverColorFor(isbn: string): string {
+/** 표지 이미지가 없을 때 쓰는 대체 타일 색. 같은 키(ISBN 등)는 항상 같은 색이다. */
+export function coverColorFor(isbn: string): string {
   let h = 0;
   for (const ch of isbn) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
   return COVER_COLORS[h % COVER_COLORS.length];

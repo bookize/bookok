@@ -1,41 +1,53 @@
 import { useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { BottomSheet, BookCover, StarRatingInput, useToast } from "@/shared/ui";
-import { api, CATEGORIES, categoryName, useMockStore, type CategoryCode, type MockRecord, type RecordPatch } from "@/shared/mock";
+import { CATEGORIES, categoryName, type CategoryCode } from "@/shared/mock";
+import { describeRecordError, useRecordMutations, type RecordEntry, type RecordPatch } from "@/shared/records";
 import { todayKst } from "@/shared/lib/date";
 import { COLORS } from "@/shared/lib/site";
 import DateField from "./DateField";
 
+/** 시트에 보여 줄 책 정보. 새 기록은 도서 상세의 책, 수정은 기록에 담긴 책이다. */
+export interface RecordSheetBook {
+  /** 직접 입력한 도서는 null이라 새 기록의 대상이 될 수 없다(수정만 가능) */
+  isbn13: string | null;
+  title: string;
+  author: string;
+  coverUrl?: string;
+  coverColor: string;
+  /** 책의 기본 카테고리 */
+  categoryCode: CategoryCode;
+}
+
 /**
  * 기록 입력/수정 시트.
- * - 새 기록: isbn13만 전달 / 수정: record 전달
+ * - 새 기록: book만 전달 / 수정: record와 book 전달
  * - 저장 성공 시 onSaved(record) 호출 후 닫는다
  */
 export interface RecordSheetProps {
   open: boolean;
   onClose: () => void;
-  isbn13: string;
-  record?: MockRecord;
-  onSaved?: (record: MockRecord) => void;
+  book: RecordSheetBook | null;
+  record?: RecordEntry;
+  onSaved?: (record: RecordEntry) => void;
 }
 
 const REVIEW_MAX_LENGTH = 2000;
 
-export default function RecordSheet({ open, onClose, isbn13, record, onSaved }: RecordSheetProps) {
+export default function RecordSheet({ open, onClose, book, record, onSaved }: RecordSheetProps) {
   // 닫히면 폼을 언마운트해 열 때마다 초기값이 새로 잡히게 한다.
   return (
     <BottomSheet open={open} onClose={onClose} label={record ? "독서 기록 수정" : "독서 기록하기"}>
-      {open ? <RecordForm isbn13={record?.isbn13 ?? isbn13} record={record} onClose={onClose} onSaved={onSaved} /> : null}
+      {open ? <RecordForm book={book} record={record} onClose={onClose} onSaved={onSaved} /> : null}
     </BottomSheet>
   );
 }
 
-function RecordForm({ isbn13, record, onClose, onSaved }: Omit<RecordSheetProps, "open">) {
-  const { getBook, records } = useMockStore();
+function RecordForm({ book, record, onClose, onSaved }: Omit<RecordSheetProps, "open">) {
+  const { create, update } = useRecordMutations();
   const toast = useToast();
-  const book = getBook(isbn13);
   const today = todayKst();
-  const defaultCategory: CategoryCode = record?.categoryCode ?? book?.categoryCode ?? "ETC";
+  const defaultCategory: CategoryCode = record?.category ?? book?.categoryCode ?? "ETC";
 
   const [readDate, setReadDate] = useState(record?.readDate ?? today);
   const [rating, setRating] = useState(record?.rating ?? 0);
@@ -50,34 +62,44 @@ function RecordForm({ isbn13, record, onClose, onSaved }: Omit<RecordSheetProps,
     if (busy.current) return;
     if (!rating) return setError("별점을 선택해주세요.");
     if (!readDate || readDate > todayKst()) return setError("읽은 날짜를 오늘 이전으로 선택해주세요.");
-    if (records.some((r) => r.isbn13 === isbn13 && r.readDate === readDate && r.id !== record?.id)) {
-      return setError("이미 같은 날짜에 기록한 책이에요. 기록 탭에서 수정할 수 있어요.");
-    }
+
+    const trimmed = review.trim();
+    const isbn13 = book?.isbn13 ?? null;
+    if (!record && !isbn13) return setError("이 책은 기록할 수 없어요. 책 정보를 다시 불러와 주세요.");
 
     busy.current = true;
     setSubmitting(true);
     setError(null);
     try {
-      const trimmed = review.trim();
-      // 목 저장소의 패치 타입에는 카테고리가 없지만 런타임에서는 그대로 반영된다.
-      const withCategory = (p: RecordPatch): RecordPatch => (category !== defaultCategory ? ({ ...p, categoryCode: category } as RecordPatch) : p);
-      let saved: MockRecord;
+      let saved: RecordEntry;
       if (record) {
-        await api.updateRecord(record.id, withCategory({ readDate, rating, review: trimmed || null }));
-        saved = { ...record, readDate, rating, review: trimmed || null, categoryCode: category };
+        // 서버는 보낸 필드만 바꾸고, 바꿀 내용이 없으면 400이라 달라진 것만 보낸다.
+        const patch: RecordPatch = {};
+        if (readDate !== record.readDate) patch.readDate = readDate;
+        if (rating !== record.rating) patch.rating = rating;
+        if ((trimmed || null) !== record.review) patch.review = trimmed || null;
+        if (category !== record.category) patch.categoryOverride = category;
+        if (Object.keys(patch).length === 0) {
+          onClose();
+          return;
+        }
+        saved = await update(record.id, patch);
         toast.success("기록을 수정했어요.");
       } else {
-        saved = await api.addRecord({ isbn13, readDate, rating, ...(trimmed ? { review: trimmed } : {}) });
-        if (category !== saved.categoryCode) {
-          await api.updateRecord(saved.id, withCategory({}));
-          saved = { ...saved, categoryCode: category };
-        }
+        saved = await create({
+          isbn13: isbn13 as string,
+          readDate,
+          rating,
+          review: trimmed || null,
+          // 책의 기본 카테고리와 다르게 골랐을 때만 직접 지정으로 보낸다.
+          categoryOverride: category !== defaultCategory ? category : null,
+        });
         toast.success("독서 기록을 저장했어요.");
       }
       onSaved?.(saved);
       onClose();
-    } catch {
-      setError("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+    } catch (e) {
+      setError(describeRecordError(e));
     } finally {
       busy.current = false;
       setSubmitting(false);

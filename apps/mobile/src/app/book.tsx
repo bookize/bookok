@@ -3,9 +3,10 @@ import { Pressable, Text, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { BookMarked, ChevronDown, SearchX } from "lucide-react-native";
 import { AppHeader, BookCover, EmptyState, Screen, Skeleton, Stars } from "@/shared/ui";
-import { categoryName, useMockStore, type MockBook } from "@/shared/mock";
+import { categoryName, type MockBook } from "@/shared/mock";
 import { catalog } from "@/shared/api";
 import { useAuth } from "@/shared/auth";
+import { useBookRecords } from "@/shared/records";
 import { formatDateKo } from "@/shared/lib/date";
 import RecordSheet from "@/features/records/RecordSheet";
 import Yes24PurchaseButton from "@/features/books/Yes24PurchaseButton";
@@ -16,7 +17,8 @@ export default function BookScreen() {
   const { isbn: rawIsbn } = useLocalSearchParams<{ isbn?: string }>();
   const isbn = (Array.isArray(rawIsbn) ? rawIsbn[0] : rawIsbn) ?? "";
   const { user } = useAuth();
-  const { records } = useMockStore();
+  // 이 책에 대한 내 기록(로그인하지 않았으면 비어 있다). 서버는 읽은 날짜 최신순으로 준다.
+  const { entries: mine } = useBookRecords(isbn);
 
   const [result, setResult] = useState<{ isbn: string; book: MockBook | null } | null>(null);
   const [descOpen, setDescOpen] = useState(false);
@@ -65,8 +67,7 @@ export default function BookScreen() {
     );
   }
 
-  const mine = records.filter((r) => r.isbn13 === book.isbn13);
-  const latest = mine[0]; // 스토어는 읽은 날짜 내림차순
+  const latest = mine[0];
   const onRecord = () => (user ? setRecordOpen(true) : router.push("/login"));
   const description = book.description;
 
@@ -173,7 +174,7 @@ export default function BookScreen() {
         <Yes24Attribution className="mt-4" />
       </View>
 
-      <RecordSheet open={recordOpen} onClose={() => setRecordOpen(false)} isbn13={book.isbn13} />
+      <RecordSheet open={recordOpen} onClose={() => setRecordOpen(false)} book={book} />
     </Screen>
   );
 }
