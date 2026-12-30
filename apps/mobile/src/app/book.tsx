@@ -103,7 +103,14 @@ export default function BookScreen() {
           <View className="mt-5 rounded-2xl border border-emerald-100 p-4" style={{ backgroundColor: "rgba(236,253,245,0.6)" }}>
             <View className="flex-row items-center justify-between">
               <Text className="text-[13px] font-black text-brand">기록 {mine.length}건</Text>
-              <Pressable onPress={() => router.push("/analysis")} accessibilityRole="link" accessibilityLabel="독서 분석에서 보기" hitSlop={10} className="min-h-11 justify-center">
+              {/* 독서 분석 탭은 계속 마운트돼 있어서 tab·at을 함께 보내야 내 서재가 새로(필터 없이) 열린다. MY와 같은 방식 */}
+              <Pressable
+                onPress={() => router.push({ pathname: "/analysis", params: { tab: "library", at: String(Date.now()) } })}
+                accessibilityRole="link"
+                accessibilityLabel="독서 분석 내 서재에서 보기"
+                hitSlop={10}
+                className="min-h-11 justify-center"
+              >
                 <Text className="text-[13px] font-bold text-cta">기록 보기</Text>
               </Pressable>
             </View>
