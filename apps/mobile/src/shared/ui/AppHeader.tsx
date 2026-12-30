@@ -15,21 +15,34 @@ export interface AppHeaderProps {
   title?: string;
   /** 검색 아이콘/입력창 숨김 */
   hideSearch?: boolean;
+  /** 검색창을 열어 둔 채 시작하고 입력창에 포커스한다. 검색어 없이 들어온 검색 화면(홈 "책 기록하기" 등)용 */
+  defaultOpen?: boolean;
+  /** 검색하면 새 화면을 쌓지 않고 지금 화면을 바꾼다(빈 검색 화면이 뒤로 가기에 남지 않게) */
+  replaceOnSearch?: boolean;
 }
 
 /** 웹 Header 이식: 로고+워드마크, 검색 토글, 로그인/프로필 */
-export default function AppHeader({ defaultQuery = "", back = false, title, hideSearch = false }: AppHeaderProps) {
+export default function AppHeader({
+  defaultQuery = "",
+  back = false,
+  title,
+  hideSearch = false,
+  defaultOpen = false,
+  replaceOnSearch = false,
+}: AppHeaderProps) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const [query, setQuery] = useState(defaultQuery);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen && !hideSearch);
 
   const submit = () => {
     const q = query.trim();
     if (!q) return;
     setOpen(false);
-    router.push({ pathname: "/search", params: { q } });
+    const target = { pathname: "/search", params: { q } } as const;
+    if (replaceOnSearch) router.replace(target);
+    else router.push(target);
   };
 
   return (
