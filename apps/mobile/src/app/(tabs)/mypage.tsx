@@ -1,21 +1,33 @@
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { LogOut, Trash2, UserRound } from "lucide-react-native";
-import { FIREBASE_READY, useAuth } from "@/shared/auth";
+import { useAuth } from "@/shared/auth";
 import { AppHeader, ConfirmDialog, EmptyState, Screen, useToast } from "@/shared/ui";
 import KidsShortcutCard from "@/features/mypage/KidsShortcutCard";
 import MyLibrarySection from "@/features/mypage/MyLibrarySection";
 import ProfileCard from "@/features/mypage/ProfileCard";
 import SettingsList from "@/features/mypage/SettingsList";
+import { describeDeleteError } from "@/features/mypage/describeDeleteError";
 
-/** MY 탭. 웹 마이페이지 이식. 목업이므로 로그아웃·계정 삭제는 로컬 상태만 바꾼다. */
+/** MY 탭. 웹 마이페이지 이식. 계정 삭제는 본인 확인(재인증) 뒤 서버에 탈퇴를 요청한다(7일 유예, 그 안에 복구 가능). */
 export default function MyPageScreen() {
   const router = useRouter();
   const toast = useToast();
-  const { user, signOut } = useAuth();
+  const { user, signOut, deleteAccount } = useAuth();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  // 개발 빌드의 이메일 테스트 계정만 재인증에 비밀번호가 필요하다(Google·Apple은 로그인 창이 다시 뜬다).
+  const [password, setPassword] = useState("");
+  const deleteGuard = useRef(false);
+  const needsPassword = user?.method === "email";
+
+  const closeDelete = () => {
+    setDeleteOpen(false);
+    setDeleteError(null);
+    setPassword("");
+  };
 
   const onSignOut = async () => {
     try {
@@ -27,24 +39,24 @@ export default function MyPageScreen() {
     }
   };
 
-  const onDeleteAccount = () => {
-    if (deleting) return;
-    if (FIREBASE_READY || !__DEV__) {
-      // 실제 로그인에서는 서버에 탈퇴를 요청해야 한다(앱 #32: 5분 이내 재로그인, Apple은 authorizationCode).
-      // 연결하기 전에는 삭제한 것처럼 보이지 않게 막는다. 릴리스 빌드는 설정이 빠졌더라도 가짜 삭제를 보여 주지 않는다.
-      setDeleteOpen(false);
-      toast.info("계정 삭제는 아직 연결되지 않았어요.");
-      return;
-    }
+  const onDeleteAccount = async () => {
+    if (deleteGuard.current) return;
+    deleteGuard.current = true;
     setDeleting(true);
-    // 목업: 실제 삭제 요청 없이 로컬 데이터와 로그인 상태만 초기화한다.
-    setTimeout(() => {
-      void signOut();
-      setDeleting(false);
-      setDeleteOpen(false);
-      toast.success("계정과 모든 기록을 삭제했어요.");
+    setDeleteError(null);
+    try {
+      // 본인 확인(로그인 창이 다시 뜬다) → 탈퇴 요청 → 로그아웃. 실패하거나 취소하면 탈퇴하지 않는다.
+      await deleteAccount(needsPassword ? { password } : undefined);
+      closeDelete();
+      toast.success("탈퇴를 접수했어요. 7일 안에 다시 로그인하면 복구할 수 있어요.");
       router.replace("/");
-    }, 500);
+    } catch (e) {
+      // 본인 확인을 취소한 경우는 null이라 오류 없이 대화상자만 남긴다
+      setDeleteError(describeDeleteError(e));
+    } finally {
+      deleteGuard.current = false;
+      setDeleting(false);
+    }
   };
 
   return (
@@ -84,13 +96,34 @@ export default function MyPageScreen() {
             <ConfirmDialog
               open={deleteOpen}
               title="계정을 삭제할까요?"
-              description="계정과 모든 독서 기록·서평이 영구적으로 삭제되며 되돌릴 수 없어요."
+              description={
+                "본인 확인을 위해 한 번 더 로그인해요. 삭제하면 로그아웃되고, 계정과 모든 독서 기록·서평이 삭제 대상이 돼요.\n\n" +
+                "삭제를 요청한 뒤 7일 안에 같은 계정으로 다시 로그인하면 복구할 수 있어요. 7일이 지나면 영구적으로 삭제되어 되돌릴 수 없어요."
+              }
               confirmLabel="삭제하기"
               destructive
               busy={deleting}
               onConfirm={onDeleteAccount}
-              onCancel={() => setDeleteOpen(false)}
-            />
+              onCancel={closeDelete}
+            >
+              {needsPassword ? (
+                <TextInput
+                  value={password}
+                  onChangeText={setPassword}
+                  placeholder="비밀번호(개발 빌드 테스트 계정)"
+                  secureTextEntry
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  accessibilityLabel="본인 확인 비밀번호"
+                  className="mt-4 h-11 rounded-xl border border-gray-200 px-3 text-[14px] text-[#1e2939]"
+                />
+              ) : null}
+              {deleteError ? (
+                <Text accessibilityRole="alert" className="mt-4 text-sm font-medium leading-relaxed text-[#DC2626]">
+                  {deleteError}
+                </Text>
+              ) : null}
+            </ConfirmDialog>
           </>
         ) : (
           <>
