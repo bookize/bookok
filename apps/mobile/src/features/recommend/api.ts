@@ -36,9 +36,9 @@ export async function fetchRecommendations(req: RecommendRequest): Promise<Recom
 }
 
 export function describeRecommendError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 400) {
-    if (err.field === "concern") return "고민 내용을 1자 이상 500자 이하로 입력해 주세요.";
-    if (err.field === "kdc") return "관심 분야를 1~3개 선택해 주세요.";
+  // 서버가 검증하는 입력은 고민(`concern`) 하나다. 분야(`kdc`) 등 옛 조건은 보내지 않으니 그 필드의 400은 오지 않는다.
+  if (err instanceof ApiError && err.status === 400 && err.field === "concern") {
+    return "고민 내용을 1자 이상 500자 이하로 입력해 주세요.";
   }
   return describeError(err);
 }
