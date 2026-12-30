@@ -6,6 +6,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AuthProvider } from "@/shared/auth";
 import { MockStoreProvider } from "@/shared/mock";
 import { ToastProvider } from "@/shared/ui";
+import RestoreAccountGate from "@/features/account/RestoreAccountGate";
 
 export const unstable_settings = { initialRouteName: "splash" };
 
@@ -31,6 +32,7 @@ export default function RootLayout() {
           <ToastProvider>
             <StatusBar style="dark" />
             <SplashGate />
+            <RestoreAccountGate />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
               <Stack.Screen name="splash" options={{ animation: "fade", gestureEnabled: false }} />
               <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />

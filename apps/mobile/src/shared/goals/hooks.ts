@@ -19,7 +19,7 @@ export const GOAL_MAX = 1000;
 /* 목표가 바뀌었다는 알림. 독서 분석과 MY가 같은 목표를 보여 주므로 한쪽에서 바꾸면 다른 쪽도 다시 불러온다. */
 let goalsVersion = 0;
 const listeners = new Set<() => void>();
-function notifyGoalsChanged(): void {
+export function notifyGoalsChanged(): void {
   goalsVersion += 1;
   listeners.forEach((l) => l());
 }
