@@ -1,16 +1,14 @@
 /**
  * bookok-api 전체 엔드포인트 클라이언트.
  *
- * - 기준: `bookize/bookok-api` 최신 `openapi.json` (`b8642d2`) + 운영 Cloud Run(`/api/*`) 호환.
- * - `USE_V1_API` 가 `false`(기본)이면 현재 운영 중인 `/api/*` 구버전 경로로,
- *   `true`(`EXPO_PUBLIC_BOOKOK_API_V1=true`)이면 `/api/v1/*` 정식 경로로 호출한다.
- * - AI 사서(`POST /api/v1/librarian/messages`)는 `/api/v1/*` 전용이다.
+ * - 기준: `bookize/bookok-api`의 `openapi.json`(운영 `https://api.bookok.kr/openapi.json`과 같다). 타입은 서버 스키마를
+ *   그대로 옮긴 것이라, 서버 계약이 바뀌면 이 파일을 먼저 고친다. 필드 이름·필수 여부·길이 제한을 서버와 맞춰 둔다.
+ * - 경로는 모두 `/api/v1/*` 정식 경로다(구 `/api/*` 별칭은 쓰지 않는다).
  */
 import type { CategoryCode } from "../mock/categories";
-import { USE_V1_API } from "./config";
 import { request } from "./http";
 
-const P = USE_V1_API ? "/api/v1" : "/api";
+const P = "/api/v1";
 
 /* ───────────── 추천·피드백·클릭·도서관 (공개) ───────────── */
 
@@ -64,24 +62,20 @@ export function postRecommendations(body: ApiRecommendationRequest): Promise<Api
   return request(`${P}/recommendations`, { method: "POST", body, timeoutMs: RECOMMEND_TIMEOUT_MS });
 }
 
+/** `POST /recommendations/{requestId}/feedback` (204). isbn은 13자리 숫자 */
 export function postFeedback(body: { requestId: string; isbn: string; vote: ApiVote }): Promise<void> {
-  if (USE_V1_API) {
-    return request(`/api/v1/recommendations/${encodeURIComponent(body.requestId)}/feedback`, {
-      method: "POST",
-      body: { isbn: body.isbn, vote: body.vote },
-    });
-  }
-  return request("/api/feedback", { method: "POST", body });
+  return request(`${P}/recommendations/${encodeURIComponent(body.requestId)}/feedback`, {
+    method: "POST",
+    body: { isbn: body.isbn, vote: body.vote },
+  });
 }
 
+/** `POST /recommendations/{requestId}/clicks` (204). isbn은 13자리 숫자 */
 export function postClick(body: { requestId: string; isbn: string; target: "buy" }): Promise<void> {
-  if (USE_V1_API) {
-    return request(`/api/v1/recommendations/${encodeURIComponent(body.requestId)}/clicks`, {
-      method: "POST",
-      body: { isbn: body.isbn, target: body.target },
-    });
-  }
-  return request("/api/clicks", { method: "POST", body });
+  return request(`${P}/recommendations/${encodeURIComponent(body.requestId)}/clicks`, {
+    method: "POST",
+    body: { isbn: body.isbn, target: body.target },
+  });
 }
 
 export function getBookLibraries(isbn: string, region: string): Promise<ApiLibrariesResponse> {
@@ -128,11 +122,12 @@ export function getCategories(): Promise<{ items: ApiCategoryItem[] }> {
 }
 
 export function getHomeBooks(kind: HomeBookKind = "bestseller"): Promise<{ items: ApiBookSummary[] }> {
-  return request(USE_V1_API ? "/api/v1/books/rankings" : "/api/books/home", { query: { kind } });
+  return request(`${P}/books/rankings`, { query: { kind } });
 }
 
+/** 검색어 1~100자, 쪽 번호 1~100(서버 한도) */
 export function searchBooks(q: string, page = 1): Promise<ApiBookSearchResult> {
-  return request(USE_V1_API ? "/api/v1/books" : "/api/books/search", { query: { q, page } });
+  return request(`${P}/books`, { query: { q, page } });
 }
 
 export function getBook(isbn13: string): Promise<ApiBookDetail> {
@@ -292,7 +287,7 @@ export interface ApiStatsResponse {
 
 /** 서버는 읽은 쪽수 합계를 주지 않는다(`totalPages` 없음). */
 export function getStats(query: { period: "all" | "year" | "month"; year?: number; month?: number }): Promise<ApiStatsResponse> {
-  return request(USE_V1_API ? "/api/v1/reading-records/stats" : "/api/stats", { auth: true, query });
+  return request(`${P}/reading-records/stats`, { auth: true, query });
 }
 
 export interface ApiGoalItem {
