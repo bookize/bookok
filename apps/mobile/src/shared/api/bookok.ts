@@ -148,9 +148,20 @@ export interface ApiMe {
   createdAt: string;
 }
 
+/** `DELETE /api/v1/me` 응답. `purgeAfter` 전까지는 `POST /me/restore`로 되돌릴 수 있다(7일). */
 export interface ApiDeletionResponse {
-  status: string;
-  scheduledPurgeAt?: string;
+  deletedAt: string;
+  purgeAfter: string;
+}
+
+/**
+ * 탈퇴 요청 본문(`DeleteMeRequest`). Apple로 로그인한 적 있는 회원만 두 값을 모두 보낸다:
+ * 탈퇴 직전에 Apple 로그인을 다시 받아 얻은 authorization code(5분 안에 1번만 쓸 수 있다)와, 그 code를 받은 앱.
+ * 없거나 잘못되면 서버가 400(`appleAuthorizationCode`·`app`)을 준다. 다른 로그인 회원은 본문 없이 보낸다.
+ */
+export interface ApiDeleteMeBody {
+  app: "adult";
+  appleAuthorizationCode: string;
 }
 
 export interface ApiConsentItem {
@@ -167,10 +178,12 @@ export function updateMe(body: { nickname?: string | null }): Promise<ApiMe> {
   return request(`${P}/me`, { method: "PATCH", auth: true, body });
 }
 
-export function deleteMe(body?: { appleAuthorizationCode?: string }): Promise<ApiDeletionResponse> {
+/** 로그인한 지 5분이 지났으면 401 `reauth_required`다. 호출하기 전에 다시 로그인(재인증)한다. */
+export function deleteMe(body?: ApiDeleteMeBody): Promise<ApiDeletionResponse> {
   return request(`${P}/me`, { method: "DELETE", auth: true, body });
 }
 
+/** 탈퇴 유예(7일) 중 복구. 유예 중에도 부를 수 있는 유일한 API다. */
 export function restoreMe(): Promise<ApiMe> {
   return request(`${P}/me/restore`, { method: "POST", auth: true });
 }
