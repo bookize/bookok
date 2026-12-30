@@ -103,7 +103,7 @@ export default function BookScreen() {
           <View className="mt-5 rounded-2xl border border-emerald-100 p-4" style={{ backgroundColor: "rgba(236,253,245,0.6)" }}>
             <View className="flex-row items-center justify-between">
               <Text className="text-[13px] font-black text-brand">기록 {mine.length}건</Text>
-              <Pressable onPress={() => router.push("/records")} accessibilityRole="link" accessibilityLabel="기록 탭에서 보기" hitSlop={10} className="min-h-11 justify-center">
+              <Pressable onPress={() => router.push("/analysis")} accessibilityRole="link" accessibilityLabel="독서 분석에서 보기" hitSlop={10} className="min-h-11 justify-center">
                 <Text className="text-[13px] font-bold text-cta">기록 보기</Text>
               </Pressable>
             </View>

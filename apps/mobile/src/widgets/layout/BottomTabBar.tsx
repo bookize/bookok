@@ -37,12 +37,6 @@ const ReaderIcon = ({ active, color }: IconProps) => (
     <Path d="M6 10h10" stroke={active ? "white" : color} />
   </Svg>
 );
-const RecordsIcon = ({ active, color }: IconProps) => (
-  <Svg {...svgProps(active, color)}>
-    <Path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z" />
-    <Path d="m9 11 2.2 2.2L15.5 9" stroke={active ? "white" : color} />
-  </Svg>
-);
 const ProfileIcon = ({ active, color }: IconProps) => (
   <Svg {...svgProps(active, color)}>
     <Path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
@@ -58,13 +52,18 @@ const LibrarianIcon = () => (
   </Svg>
 );
 
-const TABS = [
+/**
+ * To-Be v2 하단 바(Figma 417:657): 홈 · 독서 분석 · AI 사서(가운데) · 연구소 · MY.
+ * 연구소 탭은 서버(bookok-api #128)와 콘텐츠(bookok#40)가 준비되기 전이라 넣지 않았다. 준비되면 RIGHT_TABS 맨 앞에 추가한다.
+ * 가운데 AI 사서 버튼이 항상 화면 중앙에 오도록 왼쪽·오른쪽 묶음이 같은 너비를 나눠 갖는다.
+ */
+const LEFT_TABS = [
   { route: "index", label: "홈", Icon: HomeIcon },
-  { route: "recommend", label: "추천", Icon: ReaderIcon },
-  { route: "chat", label: "AI 사서", Icon: LibrarianIcon, special: true },
-  { route: "records", label: "기록", Icon: RecordsIcon },
-  { route: "mypage", label: "MY", Icon: ProfileIcon },
+  { route: "analysis", label: "독서 분석", Icon: ReaderIcon },
 ] as const;
+const RIGHT_TABS = [{ route: "mypage", label: "MY", Icon: ProfileIcon }] as const;
+
+type TabDef = (typeof LEFT_TABS)[number] | (typeof RIGHT_TABS)[number];
 
 /** 웹 MobileBottomNav 이식. 채팅은 (tabs) 밖의 스택 화면이라 자연스럽게 가려진다. */
 export default function BottomTabBar({ state, navigateToTab }: BottomTabBarProps) {
@@ -84,6 +83,28 @@ export default function BottomTabBar({ state, navigateToTab }: BottomTabBarProps
     }
   };
 
+  const renderTab = (tab: TabDef) => {
+    const active = activeRoute === tab.route;
+    const color = active ? INK : INACTIVE;
+    return (
+      <Pressable
+        key={tab.route}
+        onPress={() => go(tab.route)}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: active }}
+        accessibilityLabel={tab.label}
+        className="flex-1 items-center justify-center py-0.5 gap-0.5 min-h-11"
+      >
+        <View className="p-0.5">
+          <tab.Icon active={active} color={color} />
+        </View>
+        <Text className={`text-[10px] tracking-tight ${active ? "font-black" : "font-semibold opacity-90"}`} style={{ color }}>
+          {tab.label}
+        </Text>
+      </Pressable>
+    );
+  };
+
   return (
     <View
       className="bg-white px-3 pt-1.5"
@@ -98,42 +119,19 @@ export default function BottomTabBar({ state, navigateToTab }: BottomTabBarProps
         elevation: 8,
       }}
     >
-      <View className="w-full max-w-sm self-center flex-row justify-between items-center">
-        {TABS.map((tab) => {
-          if ("special" in tab) {
-            return (
-              <Pressable key={tab.route} onPress={() => go(tab.route)} accessibilityRole="button" accessibilityLabel="AI 사서" className="items-center justify-center -mt-7 min-w-16 active:opacity-80">
-                <View className="rounded-full" style={{ borderWidth: 2, borderColor: AI_GREEN, shadowColor: AI_GREEN, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
-                  <View className="p-3 rounded-full" style={{ backgroundColor: AI_GREEN, borderWidth: 3, borderColor: "#fff" }}>
-                    <LibrarianIcon />
-                  </View>
-                </View>
-                <Text className="text-[10px] font-black mt-1 tracking-tighter" style={{ color: AI_GREEN }}>
-                  {tab.label}
-                </Text>
-              </Pressable>
-            );
-          }
-          const active = activeRoute === tab.route;
-          const color = active ? INK : INACTIVE;
-          return (
-            <Pressable
-              key={tab.route}
-              onPress={() => go(tab.route)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={tab.label}
-              className="flex-1 items-center justify-center py-0.5 gap-0.5 min-h-11"
-            >
-              <View className="p-0.5">
-                <tab.Icon active={active} color={color} />
-              </View>
-              <Text className={`text-[10px] tracking-tight ${active ? "font-black" : "font-semibold opacity-90"}`} style={{ color }}>
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+      <View className="w-full max-w-sm self-center flex-row items-center">
+        <View className="flex-1 flex-row">{LEFT_TABS.map(renderTab)}</View>
+        <Pressable onPress={() => go("chat")} accessibilityRole="button" accessibilityLabel="AI 사서" className="items-center justify-center -mt-7 min-w-16 active:opacity-80">
+          <View className="rounded-full" style={{ borderWidth: 2, borderColor: AI_GREEN, shadowColor: AI_GREEN, shadowOpacity: 0.3, shadowRadius: 20, shadowOffset: { width: 0, height: 6 }, elevation: 6 }}>
+            <View className="p-3 rounded-full" style={{ backgroundColor: AI_GREEN, borderWidth: 3, borderColor: "#fff" }}>
+              <LibrarianIcon />
+            </View>
+          </View>
+          <Text className="text-[10px] font-black mt-1 tracking-tighter" style={{ color: AI_GREEN }}>
+            AI 사서
+          </Text>
+        </Pressable>
+        <View className="flex-1 flex-row">{RIGHT_TABS.map(renderTab)}</View>
       </View>
     </View>
   );

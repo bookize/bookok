@@ -15,7 +15,8 @@ export default function HomeHero() {
         <Text className="text-[13px] font-bold text-brand">{name ? `${name}님, 안녕하세요` : "안녕하세요"}</Text>
         <Text className="mt-1 text-[24px] font-black leading-tight tracking-tight text-brand">{SITE.tagline}</Text>
         <Pressable
-          onPress={() => router.push("/records")}
+          // 기록은 책을 골라야 시작하므로 책 검색으로 보낸다(독서 분석 헤더의 "+ 기록"과 같은 흐름).
+          onPress={() => router.push("/search")}
           accessibilityRole="button"
           accessibilityLabel="책 기록하기"
           className="mt-5 self-start h-12 flex-row items-center gap-2 rounded-2xl bg-cta px-6 active:opacity-80"
