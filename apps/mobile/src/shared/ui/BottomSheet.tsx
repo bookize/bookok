@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Animated, Modal, Pressable, ScrollView, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface BottomSheetProps {
@@ -24,7 +24,8 @@ export default function BottomSheet({ open, onClose, label, children }: BottomSh
 
   return (
     <Modal visible={open} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <View className="flex-1 justify-end items-center">
+      {/* 입력칸이 있는 시트(서평, 목표, 닉네임)를 키보드가 가리지 않게 키보드 높이만큼 시트를 올린다 */}
+      <KeyboardAvoidingView behavior="padding" className="flex-1 justify-end items-center">
         <Pressable className="absolute inset-0 bg-black/50" onPress={onClose} accessibilityLabel="닫기" accessibilityRole="button" />
         <Animated.View
           accessibilityViewIsModal
@@ -41,7 +42,7 @@ export default function BottomSheet({ open, onClose, label, children }: BottomSh
             {children}
           </ScrollView>
         </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
