@@ -4,10 +4,14 @@ import { ChevronRight, Minus, Plus, Target } from "lucide-react-native";
 import { BottomSheet, Skeleton, useToast } from "@/shared/ui";
 import { describeError } from "@/shared/api";
 import { GOAL_MAX, GOAL_MIN, useReadingGoal } from "@/shared/goals";
+import { todayKst } from "@/shared/lib/date";
 import { COLORS } from "@/shared/lib/site";
 
 const CARD_SHADOW = { shadowColor: "#000", shadowOpacity: 0.03, shadowRadius: 20, shadowOffset: { width: 0, height: 4 }, elevation: 1 } as const;
 const PRESETS = [12, 24, 36, 52];
+
+/** 리포트에서 지난 해로 넘겨 본 목표에도 "올해"라고 쓰지 않도록, 보고 있는 해가 올해인지 가른다. */
+const isThisYear = (year: number) => year === Number(todayKst().slice(0, 4));
 
 /** 연간 독서 목표 카드(Figma A-2-1). 정하지 않았으면 정하도록 안내하고, 정했으면 진행률을 보여 준다. */
 export default function GoalCard({ year }: { year: number }) {
@@ -58,7 +62,7 @@ export default function GoalCard({ year }: { year: number }) {
             </View>
             <View className="min-w-0 flex-1">
               <Text className="text-[15px] font-black text-ink">{year} 독서 목표</Text>
-              <Text className="mt-0.5 text-xs text-gray-500">올해 몇 권을 읽을지 정해 보세요.</Text>
+              <Text className="mt-0.5 text-xs text-gray-500">{isThisYear(year) ? "올해" : `${year}년에`} 몇 권을 읽을지 정해 보세요.</Text>
             </View>
             <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="독서 목표 정하기" className="h-10 justify-center rounded-full bg-cta px-4 active:opacity-80">
               <Text className="text-[13px] font-bold text-white">목표 정하기</Text>
@@ -114,7 +118,9 @@ function GoalForm({ year, initial, onSave, onRemove, onClose }: GoalFormProps) {
     <View className="gap-5">
       <View>
         <Text className="text-base font-black text-ink">{year}년 독서 목표</Text>
-        <Text className="mt-1 text-sm text-gray-500">올해 읽을 책의 권수를 정해 주세요. ({GOAL_MIN}~{GOAL_MAX}권)</Text>
+        <Text className="mt-1 text-sm text-gray-500">
+          {isThisYear(year) ? "올해" : `${year}년에`} 읽을 책의 권수를 정해 주세요. ({GOAL_MIN}~{GOAL_MAX}권)
+        </Text>
       </View>
 
       <View className="flex-row items-center justify-center gap-4">
