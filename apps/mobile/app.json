@@ -9,10 +9,16 @@
     "userInterfaceStyle": "light",
     "ios": {
       "bundleIdentifier": "com.bookok.reader",
-      "supportsTablet": false
+      "buildNumber": "1",
+      "supportsTablet": false,
+      "usesAppleSignIn": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "package": "com.bookok.reader",
+      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#FDFDFD",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
