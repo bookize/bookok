@@ -22,3 +22,30 @@ export function describeAuthError(err: unknown): string | null {
       return "로그인하지 못했어요. 잠시 후 다시 시도해 주세요.";
   }
 }
+
+/**
+ * 본인 확인(재인증) 오류를 사용자에게 보여 줄 문구로 바꾼다. 취소는 null.
+ * 네트워크·시도 횟수 같은 공통 오류는 로그인과 같은 문구를 쓰고, 재인증에만 있는 경우를 먼저 가른다.
+ */
+export function describeReauthError(err: unknown): string | null {
+  if (err instanceof AuthCancelledError) return null;
+  const code = String((err as { code?: unknown } | null)?.code ?? "");
+  switch (code) {
+    case "auth/user-mismatch":
+      // 다른 Google 계정을 골랐을 때
+      return "지금 로그인한 계정으로 다시 로그인해 주세요.";
+    case "auth/missing-password":
+      return "비밀번호를 입력해 주세요.";
+    case "auth/invalid-credential":
+    case "auth/wrong-password":
+      return "비밀번호를 확인해 주세요.";
+    case "bookok/apple-reauth-ios-only":
+      return "Apple로 로그인한 계정은 iPhone·iPad의 북콕 앱에서 삭제할 수 있어요.";
+    case "auth/network-request-failed":
+    case "auth/too-many-requests":
+    case "auth/user-disabled":
+      return describeAuthError(err);
+    default:
+      return "본인 확인을 하지 못했어요. 잠시 후 다시 시도해 주세요.";
+  }
+}
