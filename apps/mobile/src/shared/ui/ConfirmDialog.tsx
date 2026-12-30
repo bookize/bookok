@@ -1,9 +1,14 @@
+import type { ReactNode } from "react";
 import { Modal, Pressable, Text, View } from "react-native";
 
 export interface ConfirmDialogProps {
   open: boolean;
   title: string;
   description?: string;
+  /**
+   * 설명 아래에 넣을 내용(입력칸, 오류 문구 등). 네이티브 모달이 토스트를 가려서(iOS) 대화상자 안에서 알려야 하는 오류는 여기에 둔다.
+   */
+  children?: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   /** 진행 중이면 버튼을 잠그고 닫기를 막는다 */
@@ -13,7 +18,7 @@ export interface ConfirmDialogProps {
   onCancel: () => void;
 }
 
-export default function ConfirmDialog({ open, title, description, confirmLabel, cancelLabel = "취소", busy = false, destructive = false, onConfirm, onCancel }: ConfirmDialogProps) {
+export default function ConfirmDialog({ open, title, description, children, confirmLabel, cancelLabel = "취소", busy = false, destructive = false, onConfirm, onCancel }: ConfirmDialogProps) {
   return (
     <Modal visible={open} transparent animationType="fade" onRequestClose={() => { if (!busy) onCancel(); }} statusBarTranslucent>
       <View className="flex-1 items-center justify-center px-6">
@@ -26,6 +31,7 @@ export default function ConfirmDialog({ open, title, description, confirmLabel, 
         >
           <Text className="text-lg font-black text-ink">{title}</Text>
           {description ? <Text className="mt-2 text-sm leading-relaxed text-gray-600">{description}</Text> : null}
+          {children}
           <View className="mt-6 flex-row gap-3">
             <Pressable onPress={onCancel} disabled={busy} accessibilityRole="button" className={`h-12 flex-1 items-center justify-center rounded-2xl bg-gray-50 active:opacity-70 ${busy ? "opacity-50" : ""}`}>
               <Text className="text-[15px] font-bold text-gray-700">{cancelLabel}</Text>
