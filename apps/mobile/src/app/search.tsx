@@ -67,7 +67,12 @@ export default function SearchScreen() {
   const total = result?.total ?? 0;
   const reachable = Math.min(total, SERVER_MAX_PAGE * PAGE_SIZE);
   const visible = books.slice(0, shown);
-  const hasMore = visible.length < reachable;
+  // 서버에서 더 받을 쪽이 남아 있는가. SERVER_MAX_PAGE쪽까지 받았으면 더 받을 수 없다.
+  const pagesLeft = !!result && result.page < SERVER_MAX_PAGE;
+  // isbn 중복 제거나 짧은 쪽 때문에 100쪽을 다 받아도 받은 책이 reachable(1,000)권보다 적을 수 있다. 이때 "더 보기"를
+  // 남겨 두면 눌러도 아무 일도 없으므로, 받아 둔 책이 남았거나 받을 쪽이 남았을 때만 보인다.
+  const hasMore = visible.length < books.length || (pagesLeft && visible.length < reachable);
+  const remaining = pagesLeft ? reachable - visible.length : books.length - visible.length;
   const capped = total > reachable && !hasMore;
 
   const loadMore = useCallback(async () => {
@@ -132,7 +137,7 @@ export default function SearchScreen() {
                   className="mt-8 h-12 items-center justify-center rounded-2xl border border-gray-200 bg-white active:opacity-80"
                 >
                   <Text className="text-[14px] font-bold text-gray-700">
-                    {loadingMore ? "불러오는 중..." : `더 보기 (${(reachable - visible.length).toLocaleString()}권 남음)`}
+                    {loadingMore ? "불러오는 중..." : `더 보기 (${remaining.toLocaleString()}권 남음)`}
                   </Text>
                 </Pressable>
               ) : null}
