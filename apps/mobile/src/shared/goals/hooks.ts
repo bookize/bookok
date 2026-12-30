@@ -126,11 +126,14 @@ export function useReadingGoal(year: number): UseReadingGoal {
     loading: !!scope && !ready,
     error: ready ? state.error : null,
     reload: () => setAttempt((n) => n + 1),
+    // 로그인이 풀린 상태에서는 목 저장소에 쓰지 않고 401로 알린다(기록과 같은 이유: "저장했어요"만 나오고 서버엔 없다)
     save: async (targetCount) => {
+      if (!scope) throw new ApiError(401, "unauthenticated", null, null);
       await source.set(year, targetCount);
       notifyGoalsChanged();
     },
     remove: async () => {
+      if (!scope) throw new ApiError(401, "unauthenticated", null, null);
       await source.remove(year);
       notifyGoalsChanged();
     },

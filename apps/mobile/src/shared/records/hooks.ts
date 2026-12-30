@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LIVE_API } from "../api";
+import { ApiError, LIVE_API } from "../api";
 import { useAuth } from "../auth";
 import { notifyRecordsChanged, useRecordsVersion } from "./changes";
 import { liveSource } from "./live";
@@ -204,21 +204,31 @@ export interface RecordMutations {
   remove: (id: string) => Promise<void>;
 }
 
-/** 성공하면 서재·통계·책 상세가 다시 불러오도록 알린다. 실패는 그대로 던지니 호출한 곳에서 문구를 보여 준다. */
+/**
+ * 성공하면 서재·통계·책 상세가 다시 불러오도록 알린다. 실패는 그대로 던지니 호출한 곳에서 문구를 보여 준다.
+ * 로그인이 풀린 상태(시트를 연 채 토큰이 만료돼 로그아웃된 경우 등)에서는 저장하지 않고 401로 알린다. 이때 `source`가
+ * 목 저장소라 그냥 부르면 앱 메모리에만 쌓이고 "저장했어요"가 나와 서버에는 아무것도 남지 않는다.
+ */
 export function useRecordMutations(): RecordMutations {
-  const { source } = useRecordsSource();
+  const { source, scope } = useRecordsSource();
+  const requireScope = () => {
+    if (!scope) throw new ApiError(401, "unauthenticated", null, null);
+  };
   return {
     create: async (input) => {
+      requireScope();
       const entry = await source.create(input);
       notifyRecordsChanged();
       return entry;
     },
     update: async (id, patch) => {
+      requireScope();
       const entry = await source.update(id, patch);
       notifyRecordsChanged();
       return entry;
     },
     remove: async (id) => {
+      requireScope();
       await source.remove(id);
       notifyRecordsChanged();
     },
