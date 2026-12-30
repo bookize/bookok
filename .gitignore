@@ -19,3 +19,7 @@ service-account*.json
 *.tsbuildinfo
 .vercel
 .env*.local
+
+# Firebase 설정 파일: 저장소에 올리지 않는다(공개되면 키 재발급이 필요). 로컬과 EAS 시크릿에서만 쓴다.
+google-services.json
+GoogleService-Info.plist

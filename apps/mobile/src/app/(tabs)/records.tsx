@@ -3,7 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { BookMarked } from "lucide-react-native";
 import { AppHeader, EmptyState, Screen } from "@/shared/ui";
-import { useMockStore } from "@/shared/mock";
+import { useAuth } from "@/shared/auth";
 import RecordsLibrary from "@/widgets/records/RecordsLibrary";
 import StatsView from "@/widgets/records/StatsView";
 
@@ -15,7 +15,7 @@ const TABS: { id: Tab; label: string }[] = [
 
 export default function RecordsScreen() {
   const router = useRouter();
-  const { user } = useMockStore();
+  const { user } = useAuth();
   const [tab, setTab] = useState<Tab>("library");
 
   return (

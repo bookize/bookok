@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react";
 import { Stack, useRootNavigationState, usePathname, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+import { AuthProvider } from "@/shared/auth";
 import { MockStoreProvider } from "@/shared/mock";
 import { ToastProvider } from "@/shared/ui";
 
@@ -26,15 +27,17 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <MockStoreProvider>
-        <ToastProvider>
-          <StatusBar style="dark" />
-          <SplashGate />
-          <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
-            <Stack.Screen name="splash" options={{ animation: "fade", gestureEnabled: false }} />
-            <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
-            <Stack.Screen name="login" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
-          </Stack>
-        </ToastProvider>
+        <AuthProvider>
+          <ToastProvider>
+            <StatusBar style="dark" />
+            <SplashGate />
+            <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
+              <Stack.Screen name="splash" options={{ animation: "fade", gestureEnabled: false }} />
+              <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
+              <Stack.Screen name="login" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
+            </Stack>
+          </ToastProvider>
+        </AuthProvider>
       </MockStoreProvider>
     </SafeAreaProvider>
   );

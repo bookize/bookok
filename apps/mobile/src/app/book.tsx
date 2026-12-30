@@ -5,6 +5,7 @@ import { BookMarked, ChevronDown, SearchX } from "lucide-react-native";
 import { AppHeader, BookCover, EmptyState, Screen, Skeleton, Stars } from "@/shared/ui";
 import { categoryName, useMockStore, type MockBook } from "@/shared/mock";
 import { catalog } from "@/shared/api";
+import { useAuth } from "@/shared/auth";
 import { formatDateKo } from "@/shared/lib/date";
 import RecordSheet from "@/features/records/RecordSheet";
 import Yes24PurchaseButton from "@/features/books/Yes24PurchaseButton";
@@ -14,7 +15,8 @@ export default function BookScreen() {
   const router = useRouter();
   const { isbn: rawIsbn } = useLocalSearchParams<{ isbn?: string }>();
   const isbn = (Array.isArray(rawIsbn) ? rawIsbn[0] : rawIsbn) ?? "";
-  const { user, records } = useMockStore();
+  const { user } = useAuth();
+  const { records } = useMockStore();
 
   const [result, setResult] = useState<{ isbn: string; book: MockBook | null } | null>(null);
   const [descOpen, setDescOpen] = useState(false);
