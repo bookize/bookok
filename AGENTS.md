@@ -39,9 +39,9 @@ npm run build:app -w @bookok/web    # Capacitor 정적 export (out/)
 ```
 
 ## CI와 AI 리뷰, 병합
-PR을 열면 CI가 돌고(`static-check` 비밀값 검사, `check` 웹·공용 패키지 빌드·타입·테스트·린트, `mobile-check` 모바일 타입·린트), 통과하면 **AI 리뷰**(`ai-review`)가 변경을 읽고 지적을 **리뷰 스레드**로 남긴다(bookok-api와 같은 절차, [`docs/ci-ai-review.md`](docs/ci-ai-review.md)).
-- **병합 조건**: 필수 검사 통과 + **모든 AI 리뷰 스레드 해결**. 조건이 채워지면 GitHub가 squash로 자동 병합한다. 지적에 동의하면 고쳐서 푸시하고 스레드를 해결(Resolve)하고, 동의하지 않으면 이유를 답글로 남기고 해결한다.
-- **자동 병합을 막으려면** PR을 draft로 두거나 `no-automerge` 라벨을 단다. 사람이 먼저 확인해야 하는 PR(큰 변경, 계획 문서, 방향이 정해지지 않은 작업)에는 처음부터 라벨을 단다. base가 `main`이 아닌 쌓은 PR은 자동 병합하지 않는다.
-- 병합 커밋 제목은 PR 제목이므로 `feat: ... (#이슈)` 형식으로 쓴다. PR 본문은 AI 리뷰가 의도를 파악하는 근거이니 [PR 템플릿](.github/PULL_REQUEST_TEMPLATE.md)대로 배경·변경·검증·확인하지 못한 것을 적는다.
-- fork에서 온 PR과 draft는 AI 리뷰를 하지 않는다. `.github/workflows`를 바꾸는 PR은 Claude 앱 토큰이 발급되지 않아 AI 리뷰가 실패하니 관리자가 확인한 뒤 우회 병합한다.
-- 모바일 앱(`apps/mobile`) 변경은 `mobile-check`(타입·린트)를 통과해야 한다. 로컬에서는 `cd apps/mobile && npx tsc --noEmit && npx expo lint`.
+PR을 열면 CI가 돌고(`static-check` 비밀값 검사, `check` 웹·공용 패키지 빌드·타입·테스트·린트, `mobile-check` 모바일 타입·린트), 같은 시각에 **CodeRabbit**(GitHub 앱, 공개 저장소는 무료)이 변경을 읽고 한국어 **리뷰 스레드**를 남긴다([`docs/ci-ai-review.md`](docs/ci-ai-review.md), 규칙은 [`.coderabbit.yaml`](.coderabbit.yaml)).
+- **병합 조건**: 필수 검사(`CodeRabbit` 포함) 통과 + **모든 리뷰 스레드 해결**. 조건이 채워지면 GitHub가 squash로 자동 병합한다. 지적에 동의하면 고쳐서 푸시하고 스레드를 해결(Resolve)하고, 동의하지 않으면 이유를 답글로 남기고 해결한다. CodeRabbit과 대화하려면 댓글에서 `@coderabbitai`를 부른다.
+- **리뷰가 시작되지 않으면**(별 10개 미만 저장소는 수동 시작이 필요할 수 있다) PR에 `@coderabbitai review`를 댓글로 남긴다.
+- **자동 병합을 막으려면** PR을 draft로 두거나 `no-automerge` 라벨을 단다. 사람이 먼저 확인해야 하는 PR(큰 변경, 계획 문서, 방향이 정해지지 않은 작업)에는 처음부터 라벨을 단다. draft는 리뷰도 하지 않는다. base가 `main`이 아닌 쌓은 PR은 자동 병합하지 않는다.
+- 병합 커밋 제목은 PR 제목이므로 `feat: ... (#이슈)` 형식으로 쓴다. PR 본문은 리뷰가 의도를 파악하는 근거이니 [PR 템플릿](.github/PULL_REQUEST_TEMPLATE.md)대로 배경·변경·검증·확인하지 못한 것을 적는다. 본문과 댓글에는 비밀값·회원 데이터를 적지 않는다(리뷰를 위해 외부 서비스로 전달된다).
+- fork에서 온 PR은 자동 병합하지 않는다. 모바일 앱(`apps/mobile`) 변경은 `mobile-check`(타입·린트)를 통과해야 한다. 로컬에서는 `cd apps/mobile && npx tsc --noEmit && npx expo lint`.
