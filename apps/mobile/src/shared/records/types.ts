@@ -24,6 +24,8 @@ export interface RecordFilters {
   /** 월은 연도와 함께만 보낸다 */
   month?: number;
   category?: CategoryCode;
+  /** 한 책의 기록만. 숫자 13자리(하이픈 없음). 직접 입력한 도서(ISBN 없음)는 이 필터에서 나오지 않는다 */
+  isbn13?: string;
 }
 
 export interface RecordsPage {

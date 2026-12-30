@@ -29,6 +29,7 @@ export const liveSource: RecordsSource = {
       // 월은 연도와 함께일 때만 보낸다(서버 규칙).
       month: filters.year ? filters.month : undefined,
       category: filters.category,
+      isbn13: filters.isbn13,
       limit: options.limit ?? DEFAULT_PAGE_SIZE,
       cursor: options.cursor,
     });

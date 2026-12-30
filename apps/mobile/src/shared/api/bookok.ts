@@ -209,7 +209,7 @@ export interface ApiRecordItem {
 }
 
 export function listRecords(
-  query: { year?: number; month?: number; category?: CategoryCode; limit?: number; cursor?: string } = {},
+  query: { year?: number; month?: number; category?: CategoryCode; isbn13?: string; limit?: number; cursor?: string } = {},
 ): Promise<{ items: ApiRecordItem[]; nextCursor: string | null }> {
   return request(`${P}/reading-records`, { auth: true, query });
 }

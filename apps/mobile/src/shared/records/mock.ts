@@ -41,6 +41,7 @@ export const mockSource: RecordsSource = {
           if (filters.year && Number(r.readDate.slice(0, 4)) !== filters.year) return false;
           if (filters.year && filters.month && Number(r.readDate.slice(5, 7)) !== filters.month) return false;
           if (filters.category && r.categoryCode !== filters.category) return false;
+          if (filters.isbn13 && r.isbn13 !== filters.isbn13) return false;
           return true;
         })
         .map(toEntry);

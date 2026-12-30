@@ -149,9 +149,13 @@ export function useStats(query: StatsQuery): UseStats {
 
 /* ───────────── 책 상세: 이 책에 대한 내 기록 ───────────── */
 
-/** 서버에 ISBN 필터가 없어 최신순으로 훑는다. 최대 10쪽(500건)까지만 본다. */
-const SCAN_PAGE_SIZE = 50;
-const SCAN_MAX_PAGES = 10;
+/**
+ * 서버의 `isbn13` 필터(bookok-api #118, 숫자 13자리만 받고 하이픈은 400)로 이 책의 기록만 받는다.
+ * 한 책의 기록이 한 번에 받는 최대 건수(50)를 넘으면 커서로 이어 받고, 넘치는 일이 없으니 쪽 수에 안전 상한만 둔다.
+ */
+const BOOK_RECORDS_PAGE_SIZE = 50;
+const BOOK_RECORDS_MAX_PAGES = 4;
+const ISBN13_PATTERN = /^\d{13}$/;
 
 interface BookRecordsState {
   key: string;
@@ -166,13 +170,14 @@ export function useBookRecords(isbn13: string): { entries: RecordEntry[]; loadin
   const key = `${scope}|${isbn13}`;
 
   useEffect(() => {
-    if (!scope || !isbn13) return;
+    if (!scope || !ISBN13_PATTERN.test(isbn13)) return;
     let alive = true;
     (async () => {
       const found: RecordEntry[] = [];
       let cursor: string | undefined;
-      for (let page = 0; page < SCAN_MAX_PAGES; page++) {
-        const res = await source.list({}, { cursor, limit: SCAN_PAGE_SIZE });
+      for (let page = 0; page < BOOK_RECORDS_MAX_PAGES; page++) {
+        const res = await source.list({ isbn13 }, { cursor, limit: BOOK_RECORDS_PAGE_SIZE });
+        // 서버가 필터를 적용하지만, 필터를 모르는 서버에 붙었을 때도 다른 책이 섞이지 않게 한 번 더 거른다.
         found.push(...res.items.filter((r) => r.isbn13 === isbn13));
         if (!res.nextCursor) break;
         cursor = res.nextCursor;
@@ -188,7 +193,7 @@ export function useBookRecords(isbn13: string): { entries: RecordEntry[]; loadin
   }, [source, scope, key, isbn13, version]);
 
   const ready = state?.key === key;
-  return { entries: ready ? state.entries : [], loading: !!scope && !!isbn13 && !ready };
+  return { entries: ready ? state.entries : [], loading: !!scope && ISBN13_PATTERN.test(isbn13) && !ready };
 }
 
 /* ───────────── 저장·수정·삭제 ───────────── */
