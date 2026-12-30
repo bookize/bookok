@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { setAuthTokenProvider } from "../api";
+import { ApiError, setAuthTokenProvider } from "../api";
+import { deleteMe } from "../api/bookok";
 import { useMockStore } from "../mock";
 import { FIREBASE_READY } from "./config";
 import type { AuthBackend, AuthUser, EmailCredentials, SignInMethod } from "./types";
@@ -14,6 +15,12 @@ interface AuthContextValue {
   /** 사용자가 취소하면 AuthCancelledError를 던진다 */
   signIn: (method: SignInMethod, credentials?: EmailCredentials) => Promise<void>;
   signOut: () => Promise<void>;
+  /**
+   * 탈퇴를 요청한다(7일 유예, 그 안에는 같은 계정으로 로그인해 복구할 수 있다). 본인 확인을 위해 로그인한 방식으로 다시
+   * 로그인한 뒤 `DELETE /api/v1/me`를 부르고, 끝나면 로그아웃한다. 이메일 로그인(개발 빌드)은 `password`가 필요하다.
+   * 사용자가 본인 확인을 취소하면 AuthCancelledError를 던지고 탈퇴하지 않는다.
+   */
+  deleteAccount: (options?: { password?: string }) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -79,6 +86,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     mockSignOut();
   }, [backend, mockSignOut]);
 
+  const deleteAccount = useCallback(
+    async (options?: { password?: string }) => {
+      if (!backend) {
+        // 목업(개발 빌드 전용): 서버 요청 없이 로컬 로그인 상태만 지운다. 릴리스에는 이 경로가 없다(로그인 자체가 막혀 있다).
+        if (!__DEV__) throw new Error("계정을 삭제할 수 없는 빌드입니다.");
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        mockSignOut();
+        return;
+      }
+      const { appleAuthorizationCode } = await backend.reauthenticate(options);
+      try {
+        await deleteMe(appleAuthorizationCode ? { app: "adult", appleAuthorizationCode } : undefined);
+      } catch (e) {
+        // 이미 탈퇴 처리 중(403 account_deleted)이면 하려던 일은 이미 됐으니 로그아웃으로 마무리한다.
+        if (!(e instanceof ApiError && e.status === 403 && e.code === "account_deleted")) throw e;
+      }
+      // 탈퇴는 이미 접수됐다. 로그아웃이 실패해도 오류로 알리지 않는다(남아 있어도 서버가 403으로 막고, 다음에 복구 안내가 나온다).
+      await backend.signOut().catch(() => undefined);
+    },
+    [backend, mockSignOut],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user: backend ? firebaseUser : mockUser,
@@ -86,8 +115,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       methods: backend ? backend.methods : FALLBACK_METHODS,
       signIn,
       signOut,
+      deleteAccount,
     }),
-    [backend, firebaseUser, mockUser, initializing, signIn, signOut],
+    [backend, firebaseUser, mockUser, initializing, signIn, signOut, deleteAccount],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
