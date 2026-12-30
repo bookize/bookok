@@ -99,7 +99,7 @@ function RecordForm({ book, record, onClose, onSaved }: Omit<RecordSheetProps, "
       onSaved?.(saved);
       onClose();
     } catch (e) {
-      setError(describeRecordError(e));
+      setError(describeRecordError(e, record ? "update" : "create"));
     } finally {
       busy.current = false;
       setSubmitting(false);
