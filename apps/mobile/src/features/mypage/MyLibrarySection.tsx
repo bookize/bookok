@@ -18,8 +18,8 @@ interface Row {
 export default function MyLibrarySection() {
   const router = useRouter();
   const year = Number(todayKst().slice(0, 4));
-  const { stats } = useStats({ period: "all" });
-  const { goal } = useReadingGoal(year);
+  const { stats, error: statsError } = useStats({ period: "all" });
+  const { goal, loading: goalLoading, error: goalError } = useReadingGoal(year);
 
   // `at`을 매번 다르게 보내 이미 열려 있는 독서 분석 탭도 요청한 화면(서재/리포트)으로 새로 열리게 한다.
   const open = (tab: "library" | "report") => router.push({ pathname: "/analysis", params: { tab, at: String(Date.now()) } });
@@ -27,14 +27,16 @@ export default function MyLibrarySection() {
     {
       key: "records",
       label: "읽은 책 기록",
-      sub: stats ? `${stats.totalCount}권${stats.avgRating != null ? ` · 평균 ★ ${stats.avgRating.toFixed(1)}` : ""}` : "불러오는 중",
+      // 실패했는데 "불러오는 중"으로 남으면 사용자는 기다려야 하는지 알 수 없다. 눌러서 독서 분석으로 가면 다시 시도할 수 있다.
+      sub: stats ? `${stats.totalCount}권${stats.avgRating != null ? ` · 평균 ★ ${stats.avgRating.toFixed(1)}` : ""}` : statsError ? "불러오지 못했어요" : "불러오는 중",
       Icon: BookOpen,
       onPress: () => open("library"),
     },
     {
       key: "goal",
       label: "연간 독서 목표",
-      sub: goal ? `${year} ${goal.readCount} / ${goal.targetCount}권 달성 중` : "목표를 정해 보세요",
+      // 목표를 불러오지 못한 것을 "목표를 정해 보세요"로 보이면, 정해 둔 사용자가 목표가 사라진 줄 안다.
+      sub: goal ? `${year} ${goal.readCount} / ${goal.targetCount}권 달성 중` : goalLoading ? "불러오는 중" : goalError ? "불러오지 못했어요" : "목표를 정해 보세요",
       Icon: Target,
       onPress: () => open("report"),
     },
