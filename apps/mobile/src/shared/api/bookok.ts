@@ -12,14 +12,14 @@ const P = "/api/v1";
 
 /* ───────────── 추천·피드백·클릭·도서관 (공개) ───────────── */
 
-export type ApiAgeGroup = "8" | "14" | "20" | "30" | "40" | "50" | "60";
-export type ApiPageRange = "0-200" | "201-350" | "351+" | "any";
 export type ApiVote = "like" | "already_read" | "dislike";
 
+/**
+ * `POST /recommendations` 본문(`RecommendRequest`). 추천 조건은 **고민 하나**다. 앞뒤 공백을 지운 뒤 1~500자가 아니면 400.
+ * 예전의 `ageGroup`·`kdc`·`pageRange`는 서버가 받아도 무시하므로(전환기 호환) 보내지 않는다. 연령·선호 조건은 서버에
+ * 선호 조건 API(`/me/preferences`, bookok-api 이슈 #126)가 생기면 그쪽으로 연결한다.
+ */
 export interface ApiRecommendationRequest {
-  ageGroup: ApiAgeGroup;
-  kdc: string[];
-  pageRange: ApiPageRange;
   concern: string;
 }
 
@@ -34,11 +34,11 @@ export interface ApiRecommendItem {
   buyUrl: string;
 }
 
+/** `RecommendResponse`. 서버는 책 3권과 `concernApplied`(재순위 LLM 장애로 고민을 반영하지 못했으면 false)를 준다. */
 export interface ApiRecommendationResponse {
   requestId: string;
   concernApplied: boolean;
   items: ApiRecommendItem[];
-  relaxSuggestions: { field: string; value: string; extraCount: number }[];
 }
 
 export interface ApiLibrary {
