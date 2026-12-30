@@ -71,7 +71,12 @@ function AnalysisContent({ initialTab }: { initialTab: Tab }) {
               return (
                 <Pressable
                   key={t.id}
-                  onPress={() => setTab(t.id)}
+                  onPress={() => {
+                    if (t.id === tab) return;
+                    setTab(t.id);
+                    // 리포트 범례로 걸린 필터는 그때 한 번만 쓴다. 남겨 두면 사용자가 서재에서 필터를 바꾼 뒤 탭을 오가도 다시 적용된다.
+                    setPreset(null);
+                  }}
                   accessibilityRole="tab"
                   accessibilityState={{ selected: on }}
                   className="h-11 flex-1 items-center justify-center"
