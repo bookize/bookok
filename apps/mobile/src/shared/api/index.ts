@@ -19,4 +19,4 @@ export type {
   ApiVote,
 } from "./bookok";
 export { describeError } from "./errors";
-export { catalog } from "./catalog";
+export { catalog, type SearchPage } from "./catalog";
