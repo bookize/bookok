@@ -66,7 +66,8 @@ export default function SettingsList() {
           AI 사서와 나눈 대화는 북콕 서버에 저장되지 않아요. 채팅 화면을 나가거나 새 채팅을 시작하면 대화 내용은 사라져요.
         </Text>
         <Text className="mt-2 text-sm leading-relaxed text-gray-700">
-          답변을 만들기 위해 입력한 내용은 외부 AI 서비스로 전달돼요. 개인정보나 민감한 내용은 적지 말아 주세요.
+          답변을 만들기 위해 내가 쓴 질문과 최근 대화, 그리고 독서 기록의 요약(기록 권수, 평균 평점, 많이 읽은 분야)이 외부 AI 서비스로 전달돼요.
+          책 제목과 서평은 보내지 않아요. 개인정보나 민감한 내용은 적지 말아 주세요.
         </Text>
         <Pressable onPress={() => setAiInfoOpen(false)} accessibilityRole="button" className="mt-5 h-12 items-center justify-center rounded-2xl bg-cta active:opacity-80">
           <Text className="text-[15px] font-bold text-white">확인</Text>
