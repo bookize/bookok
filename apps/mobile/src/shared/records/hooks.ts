@@ -223,14 +223,28 @@ export function useRecordMutations(): RecordMutations {
     },
     update: async (id, patch) => {
       requireScope();
-      const entry = await source.update(id, patch);
-      notifyRecordsChanged();
-      return entry;
+      try {
+        const entry = await source.update(id, patch);
+        notifyRecordsChanged();
+        return entry;
+      } catch (e) {
+        throw refreshIfGone(e);
+      }
     },
     remove: async (id) => {
       requireScope();
-      await source.remove(id);
-      notifyRecordsChanged();
+      try {
+        await source.remove(id);
+        notifyRecordsChanged();
+      } catch (e) {
+        throw refreshIfGone(e);
+      }
     },
   };
+}
+
+/** 다른 기기에서 이미 지운 기록(404 not_found)이면 화면의 목록이 낡은 것이니 다시 불러오게 알리고, 오류는 그대로 올린다. */
+function refreshIfGone(e: unknown): unknown {
+  if (e instanceof ApiError && e.status === 404 && e.code === "not_found") notifyRecordsChanged();
+  return e;
 }
