@@ -261,7 +261,11 @@ export function listManualBooks(): Promise<{ items: ApiManualBook[] }> {
   return request(`${P}/manual-books`, { auth: true });
 }
 
-export function createManualBook(body: { title: string; authors: string[]; category: CategoryCode }): Promise<ApiManualBook> {
+/**
+ * 직접 입력 도서 등록(`POST /manual-books`). 서버 한도: 제목 1~300자(필수), 저자는 선택이고 한 명당 1~100자, 분야는 선택이다.
+ * 저자·분야를 보내지 않으면 서버가 기본값(저자 없음, 기타)으로 채운다.
+ */
+export function createManualBook(body: { title: string; authors?: string[] | null; category?: CategoryCode }): Promise<ApiManualBook> {
   return request(`${P}/manual-books`, { method: "POST", auth: true, body });
 }
 
