@@ -5,6 +5,7 @@ import { LogOut, Trash2, UserRound } from "lucide-react-native";
 import { FIREBASE_READY, useAuth } from "@/shared/auth";
 import { AppHeader, ConfirmDialog, EmptyState, Screen, useToast } from "@/shared/ui";
 import KidsShortcutCard from "@/features/mypage/KidsShortcutCard";
+import MyLibrarySection from "@/features/mypage/MyLibrarySection";
 import ProfileCard from "@/features/mypage/ProfileCard";
 import SettingsList from "@/features/mypage/SettingsList";
 
@@ -28,9 +29,9 @@ export default function MyPageScreen() {
 
   const onDeleteAccount = () => {
     if (deleting) return;
-    if (FIREBASE_READY) {
-      // 실제 로그인에서는 서버에 탈퇴를 요청해야 한다(앱 #17: 5분 이내 재로그인, Apple은 authorizationCode).
-      // 연결하기 전에는 삭제한 것처럼 보이지 않게 막는다.
+    if (FIREBASE_READY || !__DEV__) {
+      // 실제 로그인에서는 서버에 탈퇴를 요청해야 한다(앱 #32: 5분 이내 재로그인, Apple은 authorizationCode).
+      // 연결하기 전에는 삭제한 것처럼 보이지 않게 막는다. 릴리스 빌드는 설정이 빠졌더라도 가짜 삭제를 보여 주지 않는다.
       setDeleteOpen(false);
       toast.info("계정 삭제는 아직 연결되지 않았어요.");
       return;
@@ -56,6 +57,7 @@ export default function MyPageScreen() {
         {user ? (
           <>
             <ProfileCard user={user} />
+            <MyLibrarySection />
             <KidsShortcutCard />
             <SettingsList />
 

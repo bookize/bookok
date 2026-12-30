@@ -105,7 +105,9 @@ export default function SearchScreen() {
   }, [result, loadingMore, books.length, shown, q]);
 
   return (
-    <Screen header={<AppHeader back title="검색" hideSearch={false} defaultQuery={q} />} contentClassName="px-4 py-8 min-h-[600px]">
+    // 검색어 없이 들어오면(홈 "책 기록하기", 독서 분석 "+ 기록" 등) 입력창이 열려 있어야 바로 검색할 수 있다.
+    // 이때 검색하면 빈 검색 화면을 바꿔 넣어 뒤로 가기에 빈 화면이 남지 않게 한다.
+    <Screen header={<AppHeader back title="검색" hideSearch={false} defaultQuery={q} defaultOpen={!q} replaceOnSearch={!q} />} contentClassName="px-4 py-8 min-h-[600px]">
       {!q ? (
         <EmptyState icon={SearchX} title="검색어를 입력해주세요" description={"제목, 저자, 출판사로\n읽은 책을 찾아보세요."} />
       ) : (

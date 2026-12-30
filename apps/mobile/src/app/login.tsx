@@ -60,6 +60,12 @@ export default function LoginModal() {
           </Text>
         </View>
 
+        {methods.length === 0 ? (
+          <Text accessibilityRole="alert" className="rounded-xl bg-[#FEE2E2] px-4 py-3 text-sm font-medium leading-relaxed text-[#DC2626]">
+            {"지금은 로그인을 사용할 수 없어요.\n앱을 최신 버전으로 업데이트한 뒤 다시 시도해 주세요."}
+          </Text>
+        ) : null}
+
         <View className="gap-3">
           {methods.includes("google") ? (
             <Pressable

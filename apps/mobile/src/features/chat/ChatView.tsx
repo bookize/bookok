@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { ChevronLeft, Send, Sparkles } from "lucide-react-native";
+import { ChevronLeft, Plus, Send, Sparkles } from "lucide-react-native";
 import { bookokApi, describeError, LIBRARIAN_API_LIVE } from "@/shared/api";
 import { MAX_LENGTH, SUGGESTIONS, replyTo, type ChatMessage } from "./mock";
 
@@ -32,14 +32,26 @@ export default function ChatView() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const nextId = useRef(1);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // "새 채팅"을 누를 때마다 올린다. 답변을 기다리는 중에 새 채팅을 시작해도 이전 대화의 답변이 새 대화에 섞이지 않게 한다.
+  const epoch = useRef(0);
 
   useEffect(() => () => {
     if (timer.current) clearTimeout(timer.current);
   }, []);
 
+  const startNewChat = () => {
+    epoch.current += 1;
+    if (timer.current) clearTimeout(timer.current);
+    nextId.current = 1;
+    setMessages([]);
+    setInput("");
+    setSending(false);
+  };
+
   const submit = (raw: string) => {
     const text = raw.trim().slice(0, MAX_LENGTH);
     if (!text || sending) return;
+    const mine = epoch.current;
     const history = messages.slice(-20).map((m) => ({ role: m.role, content: m.content.slice(0, 2000) }));
     setMessages((prev) => [...prev, { id: nextId.current++, role: "user", content: text }]);
     setInput("");
@@ -48,12 +60,16 @@ export default function ChatView() {
       bookokApi
         .sendLibrarianMessage({ message: text, history })
         .then((res) => {
+          if (mine !== epoch.current) return;
           setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: res.content }]);
         })
         .catch((err) => {
+          if (mine !== epoch.current) return;
           setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: describeError(err) }]);
         })
-        .finally(() => setSending(false));
+        .finally(() => {
+          if (mine === epoch.current) setSending(false);
+        });
       return;
     }
     timer.current = setTimeout(() => {
@@ -80,6 +96,19 @@ export default function ChatView() {
               <Text className="text-[11px] font-bold text-brand">데모 · 준비 중</Text>
             </View>
           )}
+          <View className="flex-1" />
+          {/* 대화를 서버에 저장하지 않으므로 새로 시작하면 이전 대화는 사라진다. 대화가 있을 때만 보인다. */}
+          {messages.length > 0 ? (
+            <Pressable
+              onPress={startNewChat}
+              accessibilityRole="button"
+              accessibilityLabel="새 채팅 시작"
+              className="mr-1 h-9 flex-row items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 active:opacity-70"
+            >
+              <Plus size={15} color="#16A34A" />
+              <Text className="text-[13px] font-bold text-cta">새 채팅</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
 

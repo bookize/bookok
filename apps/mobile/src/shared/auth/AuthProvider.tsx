@@ -20,7 +20,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 /**
  * Firebase 설정 파일이 있는 빌드에서만 실제 로그인을 불러온다. 네이티브 모듈이 빠진 오래된 개발 빌드처럼
- * 불러오기에 실패해도 앱이 죽지 않고 목업 로그인으로 돌아간다.
+ * 불러오기에 실패해도 앱이 죽지 않고 목업 로그인으로 돌아간다. **목업은 개발 빌드(`__DEV__`)에서만 쓴다.**
+ * 릴리스 빌드에서 설정이 빠졌는데 목업으로 동작하면 사용자는 가짜 로그인과 샘플 데이터를 진짜로 믿게 되므로,
+ * 릴리스에서는 로그인 방식을 내놓지 않고 안내만 보여 준다.
  */
 function loadBackend(): AuthBackend | null {
   if (!FIREBASE_READY) return null;
@@ -28,12 +30,14 @@ function loadBackend(): AuthBackend | null {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return (require("./firebase") as typeof import("./firebase")).createFirebaseBackend();
   } catch {
-    console.warn("[auth] Firebase를 불러오지 못해 목업 로그인으로 동작합니다. 개발 빌드를 다시 만들어야 할 수 있어요.");
+    console.warn("[auth] Firebase를 불러오지 못했습니다. 개발 빌드는 목업 로그인으로 동작하니 개발 빌드를 다시 만들어야 할 수 있어요.");
     return null;
   }
 }
 
 const MOCK_METHODS: SignInMethod[] = ["google", "apple"];
+/** 실제 로그인(backend)이 없는 빌드에서 내놓는 로그인 방식. 개발 빌드만 목업을 허용한다. */
+const FALLBACK_METHODS: SignInMethod[] = __DEV__ ? MOCK_METHODS : [];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const mock = useMockStore();
@@ -63,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (method: SignInMethod, credentials?: EmailCredentials) => {
       if (backend) return backend.signIn(method, credentials);
+      // 릴리스 빌드에서는 가짜 로그인을 만들지 않는다(login.tsx도 이때 방식 목록이 비어 안내만 보여 준다)
+      if (!__DEV__) throw new Error("로그인을 사용할 수 없는 빌드입니다.");
       await new Promise((resolve) => setTimeout(resolve, 500)); // 목업: 로그인하는 것처럼 잠깐 기다린다
       mockSignIn(method === "apple" ? "apple" : "google");
     },
@@ -77,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({
       user: backend ? firebaseUser : mockUser,
       initializing,
-      methods: backend ? backend.methods : MOCK_METHODS,
+      methods: backend ? backend.methods : FALLBACK_METHODS,
       signIn,
       signOut,
     }),

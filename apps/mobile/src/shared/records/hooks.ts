@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { LIVE_API } from "../api";
+import { ApiError, LIVE_API } from "../api";
 import { useAuth } from "../auth";
 import { notifyRecordsChanged, useRecordsVersion } from "./changes";
 import { liveSource } from "./live";
@@ -25,6 +25,9 @@ function mergeById(prev: RecordEntry[], next: RecordEntry[]): RecordEntry[] {
 }
 
 /* ───────────── 목록(서재) ───────────── */
+
+/** 저장·삭제 뒤 다시 받을 때 펼쳐 둔 건수를 채우려고 이어 받는 쪽 수의 상한(30건 × 5쪽 = 150건) */
+const RELOAD_MAX_PAGES = 5;
 
 interface ListData {
   key: string;
@@ -52,15 +55,33 @@ export function useRecordList(filters: RecordFilters): UseRecordList {
   const [data, setData] = useState<ListData | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const moreBusy = useRef(false);
+  /** 다시 불러올 때마다 올린다. 이전 세대에서 시작한 "더 보기" 결과(옛 커서로 받은 쪽)는 새 목록에 붙이지 않는다. */
+  const generation = useRef(0);
+  /** 지금 화면에 있는 목록의 필터 키와 건수. 저장·삭제 뒤 다시 받을 때 "더 보기"로 펼친 만큼 유지하려고 쓴다. */
+  const shown = useRef({ key: "", count: 0 });
   const { year, month, category } = filters;
   const key = `${scope}|${year ?? ""}|${month ?? ""}|${category ?? ""}`;
 
   useEffect(() => {
     if (!scope) return;
     let alive = true;
-    source
-      .list({ year, month, category })
-      .then((page) => alive && setData({ key, items: page.items, nextCursor: page.nextCursor, error: null }))
+    generation.current += 1;
+    // 같은 필터에서 다시 받는 것이면(저장·삭제·새로고침) 지금까지 펼친 건수만큼 받아 목록이 첫 쪽으로 줄지 않게 한다.
+    const want = shown.current.key === key ? shown.current.count : 0;
+    (async () => {
+      let page = await source.list({ year, month, category });
+      const items = [...page.items];
+      for (let n = 1; n < RELOAD_MAX_PAGES && items.length < want && page.nextCursor; n++) {
+        page = await source.list({ year, month, category }, { cursor: page.nextCursor });
+        items.push(...page.items);
+      }
+      return { items: mergeById([], items), nextCursor: page.nextCursor };
+    })()
+      .then((page) => {
+        if (!alive) return;
+        shown.current = { key, count: page.items.length };
+        setData({ key, items: page.items, nextCursor: page.nextCursor, error: null });
+      })
       .catch(
         (error) =>
           alive &&
@@ -81,10 +102,15 @@ export function useRecordList(filters: RecordFilters): UseRecordList {
     if (!cursor || moreBusy.current) return;
     moreBusy.current = true;
     setLoadingMore(true);
+    const startedIn = generation.current;
     try {
       const page = await source.list({ year, month, category }, { cursor });
+      // 받는 사이 목록을 다시 받았다면(저장·삭제 등) 이 쪽은 옛 커서로 받은 것이라 붙이면 한 건이 빠질 수 있어 버린다.
+      if (startedIn !== generation.current) return;
+      shown.current = { key, count: shown.current.count + page.items.length };
       setData((prev) => (prev?.key === key ? { ...prev, items: mergeById(prev.items, page.items), nextCursor: page.nextCursor, error: null } : prev));
     } catch (error) {
+      if (startedIn !== generation.current) return;
       setData((prev) => (prev?.key === key ? { ...prev, error } : prev));
     } finally {
       moreBusy.current = false;
@@ -204,23 +230,47 @@ export interface RecordMutations {
   remove: (id: string) => Promise<void>;
 }
 
-/** 성공하면 서재·통계·책 상세가 다시 불러오도록 알린다. 실패는 그대로 던지니 호출한 곳에서 문구를 보여 준다. */
+/**
+ * 성공하면 서재·통계·책 상세가 다시 불러오도록 알린다. 실패는 그대로 던지니 호출한 곳에서 문구를 보여 준다.
+ * 로그인이 풀린 상태(시트를 연 채 토큰이 만료돼 로그아웃된 경우 등)에서는 저장하지 않고 401로 알린다. 이때 `source`가
+ * 목 저장소라 그냥 부르면 앱 메모리에만 쌓이고 "저장했어요"가 나와 서버에는 아무것도 남지 않는다.
+ */
 export function useRecordMutations(): RecordMutations {
-  const { source } = useRecordsSource();
+  const { source, scope } = useRecordsSource();
+  const requireScope = () => {
+    if (!scope) throw new ApiError(401, "unauthenticated", null, null);
+  };
   return {
     create: async (input) => {
+      requireScope();
       const entry = await source.create(input);
       notifyRecordsChanged();
       return entry;
     },
     update: async (id, patch) => {
-      const entry = await source.update(id, patch);
-      notifyRecordsChanged();
-      return entry;
+      requireScope();
+      try {
+        const entry = await source.update(id, patch);
+        notifyRecordsChanged();
+        return entry;
+      } catch (e) {
+        throw refreshIfGone(e);
+      }
     },
     remove: async (id) => {
-      await source.remove(id);
-      notifyRecordsChanged();
+      requireScope();
+      try {
+        await source.remove(id);
+        notifyRecordsChanged();
+      } catch (e) {
+        throw refreshIfGone(e);
+      }
     },
   };
+}
+
+/** 다른 기기에서 이미 지운 기록(404 not_found)이면 화면의 목록이 낡은 것이니 다시 불러오게 알리고, 오류는 그대로 올린다. */
+function refreshIfGone(e: unknown): unknown {
+  if (e instanceof ApiError && e.status === 404 && e.code === "not_found") notifyRecordsChanged();
+  return e;
 }

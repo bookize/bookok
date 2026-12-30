@@ -67,13 +67,26 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
   return `${API_BASE_URL}${path}${qs ? `?${qs}` : ""}`;
 }
 
+/** 토큰을 받다 실패한 오류를 사용자에게 알릴 수 있는 형태로 바꾼다: 네트워크 문제는 `NetworkError`, 나머지는 다시 로그인이 필요한 401. */
+function tokenError(e: unknown): Error {
+  const code = typeof (e as { code?: unknown } | null)?.code === "string" ? (e as { code: string }).code : "";
+  return code === "auth/network-request-failed" ? new NetworkError(false) : new ApiError(401, "unauthenticated", null, null);
+}
+
 /** bookok-api 호출. 2xx 가 아니면 `ApiError`, 서버에 닿지 못하면 `NetworkError`. 204 는 `undefined`. */
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, query, auth = false, timeoutMs = DEFAULT_TIMEOUT_MS } = options;
   const headers: Record<string, string> = { Accept: "application/json", "X-Session-Id": SESSION_ID, "X-App": "adult" };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (auth && tokenProvider) {
-    const token = await tokenProvider();
+    let token: string | null;
+    try {
+      token = await tokenProvider();
+    } catch (e) {
+      // 만료된 토큰을 새로 받아야 하는데 인터넷이 없거나(auth/network-request-failed), 계정이 더는 유효하지 않을 때(auth/user-token-expired 등)
+      // Firebase가 던지는 오류다. 그대로 올리면 화면이 "알 수 없는 문제"만 보여 준다.
+      throw tokenError(e);
+    }
     if (token) headers.Authorization = `Bearer ${token}`;
   }
 

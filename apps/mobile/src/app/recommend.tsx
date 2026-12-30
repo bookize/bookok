@@ -15,7 +15,7 @@ export default function RecommendScreen() {
   };
 
   return (
-    <Screen header={<AppHeader />} contentClassName="px-4 pt-6 pb-28">
+    <Screen header={<AppHeader back hideSearch />} contentClassName="px-4 pt-6 pb-10">
       <View className="mb-5">
         <View className="flex-row items-center gap-2">
           <Sparkles size={20} color="#2E5A44" />
