@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { LIVE_API } from "../api/config";
 import { getMe } from "../api/bookok";
 import { useAuth } from "./AuthProvider";
-import { useAccountRestoredVersion } from "./accountRestore";
+import { useAccountVersion } from "./accountEvents";
 
 /**
  * 서버에 저장된 내 닉네임(`GET /api/v1/me`). 설정하지 않았거나 불러오지 못하면 null이라 화면에서는 로그인 계정의 표시 이름을 쓴다.
@@ -11,8 +11,8 @@ import { useAccountRestoredVersion } from "./accountRestore";
 export function useMyNickname(): string | null {
   const { user } = useAuth();
   const uid = user && user.method !== "mock" && LIVE_API ? user.uid : null;
-  // 탈퇴 유예 중이던 계정을 복구하면 그전에 못 받은 닉네임을 다시 받는다
-  const restoredVersion = useAccountRestoredVersion();
+  // 계정 정보가 바뀌면(복구 전에는 못 받았던 닉네임, 닉네임 변경) 다시 받는다
+  const accountVersion = useAccountVersion();
   const [state, setState] = useState<{ uid: string; nickname: string | null } | null>(null);
 
   useEffect(() => {
@@ -26,7 +26,7 @@ export function useMyNickname(): string | null {
     return () => {
       alive = false;
     };
-  }, [uid, restoredVersion]);
+  }, [uid, accountVersion]);
 
   return uid && state?.uid === uid ? state.nickname : null;
 }
