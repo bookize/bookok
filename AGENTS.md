@@ -38,9 +38,10 @@ npm run build:web -w @bookok/web    # SSR
 npm run build:app -w @bookok/web    # Capacitor 정적 export (out/)
 ```
 
-## CI와 병합
-PR을 열면 CI(`check`: 빌드·타입체크·테스트·린트·웹/앱 빌드)가 돌고, **통과하면 자동으로 squash 병합**된다(bookok-api와 같은 절차). 병합 커밋 제목은 PR 제목이므로 `feat: ... (#이슈)` 형식으로 쓴다.
-- **자동 병합을 막으려면** PR을 draft로 두거나 `no-automerge` 라벨을 단다. draft를 해제하거나 라벨을 떼면 CI가 다시 돌고 통과 시 병합된다. 사람이 먼저 확인해야 하는 PR(큰 변경, 계획 문서, 방향이 정해지지 않은 작업)에는 처음부터 라벨을 단다.
-- 병합 직전에 draft·라벨을 다시 확인하고, 테스트한 커밋만 병합한다(그 사이 새 커밋이 푸시되면 병합하지 않는다). 충돌 등으로 병합하지 못하면 CI 로그에 경고만 남기니 직접 병합한다.
-- **병합 버튼은 막지 못한다.** 이 저장소는 비공개·무료 플랜이라 브랜치 보호(필수 검사)를 쓸 수 없어, CI가 끝나기 전에 직접 병합하는 것은 막지 못한다. 강제하려면 GitHub Team 플랜이나 공개 저장소가 필요하다(bookok-api는 공개라 ruleset의 필수 검사로 막는다).
-- 워크플로의 토큰으로 병합하면 main의 push CI는 다시 돌지 않는다. 승인(리뷰)은 요구하지 않는다.
+## CI와 AI 리뷰, 병합
+PR을 열면 CI가 돌고(`static-check` 비밀값 검사, `check` 웹·공용 패키지 빌드·타입·테스트·린트, `mobile-check` 모바일 타입·린트), 통과하면 **AI 리뷰**(`ai-review`)가 변경을 읽고 지적을 **리뷰 스레드**로 남긴다(bookok-api와 같은 절차, [`docs/ci-ai-review.md`](docs/ci-ai-review.md)).
+- **병합 조건**: 필수 검사 통과 + **모든 AI 리뷰 스레드 해결**. 조건이 채워지면 GitHub가 squash로 자동 병합한다. 지적에 동의하면 고쳐서 푸시하고 스레드를 해결(Resolve)하고, 동의하지 않으면 이유를 답글로 남기고 해결한다.
+- **자동 병합을 막으려면** PR을 draft로 두거나 `no-automerge` 라벨을 단다. 사람이 먼저 확인해야 하는 PR(큰 변경, 계획 문서, 방향이 정해지지 않은 작업)에는 처음부터 라벨을 단다. base가 `main`이 아닌 쌓은 PR은 자동 병합하지 않는다.
+- 병합 커밋 제목은 PR 제목이므로 `feat: ... (#이슈)` 형식으로 쓴다. PR 본문은 AI 리뷰가 의도를 파악하는 근거이니 [PR 템플릿](.github/PULL_REQUEST_TEMPLATE.md)대로 배경·변경·검증·확인하지 못한 것을 적는다.
+- fork에서 온 PR과 draft는 AI 리뷰를 하지 않는다. `.github/workflows`를 바꾸는 PR은 Claude 앱 토큰이 발급되지 않아 AI 리뷰가 실패하니 관리자가 확인한 뒤 우회 병합한다.
+- 모바일 앱(`apps/mobile`) 변경은 `mobile-check`(타입·린트)를 통과해야 한다. 로컬에서는 `cd apps/mobile && npx tsc --noEmit && npx expo lint`.
