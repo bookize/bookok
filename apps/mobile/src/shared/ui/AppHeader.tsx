@@ -124,6 +124,8 @@ export default function AppHeader({
                 placeholder="읽은 책을 검색해보세요"
                 placeholderTextColor={COLORS.gray400}
                 accessibilityLabel="도서 검색"
+                // 서버 `GET /api/v1/books`의 q는 최대 100자다. 넘으면 422라 "다시 시도"를 눌러도 계속 실패한다
+                maxLength={100}
                 autoFocus
                 className="w-full bg-gray-50 rounded-xl py-3 pl-12 pr-4 text-base font-medium text-ink"
               />
