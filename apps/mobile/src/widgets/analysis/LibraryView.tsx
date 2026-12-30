@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useRouter } from "expo-router";
-import { BookMarked, LayoutGrid, List, Pencil, Star, Trash2, WifiOff } from "lucide-react-native";
+import { BookMarked, LayoutGrid, List, Pencil, Star, Trash2, WifiOff, X } from "lucide-react-native";
 import { BookCover, ConfirmDialog, EmptyState, Skeleton, Stars, useToast } from "@/shared/ui";
 import { CATEGORIES, categoryName, type CategoryCode } from "@/shared/mock";
 import { describeLoadError, describeRecordError, useRecordList, useRecordMutations, useStats, type RecordEntry } from "@/shared/records";
@@ -13,6 +13,8 @@ import RecordActionSheet from "./RecordActionSheet";
 export interface LibraryPreset {
   /** 0이면 전체 연도 */
   year: number;
+  /** 0이거나 없으면 그 연도 전체. 리포트의 "이번 달"에서 범례를 눌렀을 때만 있다(연도가 있을 때만 의미가 있다) */
+  month?: number;
   category: CategoryCode;
 }
 
@@ -28,6 +30,7 @@ export default function LibraryView({ preset }: { preset?: LibraryPreset | null 
   const { remove } = useRecordMutations();
 
   const [year, setYear] = useState(preset?.year ?? 0);
+  const [month, setMonth] = useState(preset?.year ? (preset.month ?? 0) : 0);
   const [category, setCategory] = useState<CategoryCode | "">(preset?.category ?? "");
   const [mode, setMode] = useState<"grid" | "list">("grid");
   const [selected, setSelected] = useState<RecordEntry | null>(null);
@@ -36,7 +39,11 @@ export default function LibraryView({ preset }: { preset?: LibraryPreset | null 
   const [deleteBusy, setDeleteBusy] = useState(false);
   const deleteGuard = useRef(false);
 
-  const { items, loading, error, hasMore, loadingMore, loadMore, reload } = useRecordList({ year: year || undefined, category: category || undefined });
+  const { items, loading, error, hasMore, loadingMore, loadMore, reload } = useRecordList({
+    year: year || undefined,
+    month: month || undefined,
+    category: category || undefined,
+  });
   // 연도 목록은 기록이 있는 연도다. 지금 고른 연도가 마지막 기록을 지워 목록에서 빠져도 선택 값은 남겨 둔다.
   const { stats: allStats } = useStats({ period: "all" });
   const years = useMemo(() => [...new Set([...(allStats?.availableYears ?? []), ...(year ? [year] : [])])].sort((a, b) => b - a), [allStats, year]);
@@ -51,7 +58,7 @@ export default function LibraryView({ preset }: { preset?: LibraryPreset | null 
     }
     return [...map.entries()];
   }, [items]);
-  const filtered = year !== 0 || category !== "";
+  const filtered = year !== 0 || month !== 0 || category !== "";
   const cardW = Math.floor((width - SIDE_PADDING - GRID_GAP * 2) / 3);
 
   const openBook = (isbn13: string) => {
@@ -85,9 +92,29 @@ export default function LibraryView({ preset }: { preset?: LibraryPreset | null 
     <View>
       <View className="flex-row items-center gap-2">
         <View style={{ width: 128 }}>
-          <OptionPicker label="연도" value={year} options={[{ value: 0, label: "전체 연도" }, ...years.map((y) => ({ value: y, label: `${y}년` }))]} onChange={setYear} />
+          <OptionPicker
+            label="연도"
+            value={year}
+            options={[{ value: 0, label: "전체 연도" }, ...years.map((y) => ({ value: y, label: `${y}년` }))]}
+            onChange={(y) => {
+              setYear(y);
+              setMonth(0); // 월은 연도 안에서만 뜻이 있어, 연도를 바꾸면 월 필터는 푼다
+            }}
+          />
         </View>
-        {totalStats && category === "" ? (
+        {month !== 0 ? (
+          <Pressable
+            onPress={() => setMonth(0)}
+            accessibilityRole="button"
+            accessibilityLabel={`${month}월 필터 해제`}
+            hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
+            className="h-8 flex-row items-center gap-1 rounded-full bg-emerald-50 px-3 active:opacity-70"
+          >
+            <Text className="text-xs font-bold text-brand">{month}월</Text>
+            <X size={12} color={COLORS.brand} />
+          </Pressable>
+        ) : null}
+        {totalStats && category === "" && month === 0 ? (
           <View className="rounded-full bg-gray-100 px-2.5 py-1">
             <Text className="text-xs font-semibold text-gray-500">총 {totalStats.totalCount}권</Text>
           </View>

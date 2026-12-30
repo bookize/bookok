@@ -32,8 +32,8 @@ function AnalysisContent({ initialTab }: { initialTab: Tab }) {
   // 리포트의 분야 범례를 눌러 서재로 넘어올 때의 필터. nonce가 바뀌면 서재 화면이 새로 만들어져 필터가 적용된다.
   const [preset, setPreset] = useState<(LibraryPreset & { nonce: number }) | null>(null);
 
-  const openLibrary = (category: CategoryCode, year: number) => {
-    setPreset({ category, year, nonce: Date.now() });
+  const openLibrary = (category: CategoryCode, year: number, month: number) => {
+    setPreset({ category, year, month, nonce: Date.now() });
     setTab("library");
   };
 

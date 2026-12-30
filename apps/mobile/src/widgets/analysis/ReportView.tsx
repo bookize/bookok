@@ -29,8 +29,8 @@ function bucketLabel(key: string): string {
 }
 
 interface ReportViewProps {
-  /** 분야 도넛의 범례를 누르면 그 분야·연도로 내 서재를 연다 */
-  onOpenCategory: (category: CategoryCode, year: number) => void;
+  /** 분야 도넛의 범례를 누르면 그 분야·기간(연도, "이번 달"이면 월까지)으로 내 서재를 연다. 월이 0이면 그 연도 전체 */
+  onOpenCategory: (category: CategoryCode, year: number, month: number) => void;
 }
 
 /** 독서 리포트(Figma A-2-1): 기간 선택, 요약, 연간 목표, 월별 독서량, 분야 분포. AI 인사이트·추천 책은 서버(#127, #126)가 준비되면 더한다. */
@@ -132,7 +132,7 @@ export default function ReportView({ onOpenCategory }: ReportViewProps) {
           <Text className="text-sm text-brand">3권 이상 기록하면 차트로 독서 흐름을 볼 수 있어요.</Text>
         </View>
       ) : null}
-      {stats && stats.totalCount >= 3 ? <Charts stats={stats} period={period} periodText={periodText} onOpenCategory={(c) => onOpenCategory(c, period === "all" ? 0 : year)} /> : null}
+      {stats && stats.totalCount >= 3 ? <Charts stats={stats} period={period} periodText={periodText} onOpenCategory={(c) => onOpenCategory(c, period === "all" ? 0 : year, period === "month" ? month : 0)} /> : null}
     </View>
   );
 }
