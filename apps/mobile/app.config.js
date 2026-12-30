@@ -46,8 +46,21 @@ module.exports = ({ config }) => {
   const urlScheme = reversedClientId(plistText);
   const firebaseReady = Boolean(androidText && plistText && webClientId && urlScheme);
 
+  // EAS의 스토어용 빌드(production·preview)에서 설정이 빠진 채 만들어지면 로그인이 안 되는 앱이나 샘플 데이터만 보이는 앱이
+  // 그대로 배포된다. 빌드를 멈춰 알린다. EAS_BUILD는 EAS 빌드 서버에서만 "true"라서 로컬 개발과 `eas build` 명령을 실행하는
+  // 내 컴퓨터(설정 파일이 없을 수 있다)에서는 막지 않는다.
+  const easStoreBuild = process.env.EAS_BUILD === "true" && ["production", "preview"].includes(process.env.EAS_BUILD_PROFILE ?? "");
+  if (easStoreBuild && !firebaseReady) {
+    throw new Error(
+      "[app.config] Firebase 설정 파일을 읽지 못했습니다. 이 빌드 프로필에 EAS 파일 환경변수 GOOGLE_SERVICES_JSON과 GOOGLE_SERVICE_INFO_PLIST가 등록돼 있는지 확인하세요.",
+    );
+  }
+  if (easStoreBuild && !process.env.EXPO_PUBLIC_BOOKOK_API_URL) {
+    throw new Error("[app.config] EXPO_PUBLIC_BOOKOK_API_URL이 없습니다. 스토어 빌드는 운영 서버 주소(https://api.bookok.kr)가 들어가야 합니다.");
+  }
+
   if ((androidText || plistText) && !firebaseReady) {
-    console.warn("[app.config] Firebase 설정 파일이 일부만 있거나 내용을 읽지 못했습니다. 로그인은 목업으로 동작합니다.");
+    console.warn("[app.config] Firebase 설정 파일이 일부만 있거나 내용을 읽지 못했습니다. 개발 빌드의 로그인은 목업으로 동작합니다.");
   }
   if (!firebaseReady) return config;
 
