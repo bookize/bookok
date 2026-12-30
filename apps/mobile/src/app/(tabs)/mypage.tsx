@@ -5,6 +5,7 @@ import { LogOut, Trash2, UserRound } from "lucide-react-native";
 import { FIREBASE_READY, useAuth } from "@/shared/auth";
 import { AppHeader, ConfirmDialog, EmptyState, Screen, useToast } from "@/shared/ui";
 import KidsShortcutCard from "@/features/mypage/KidsShortcutCard";
+import MyLibrarySection from "@/features/mypage/MyLibrarySection";
 import ProfileCard from "@/features/mypage/ProfileCard";
 import SettingsList from "@/features/mypage/SettingsList";
 
@@ -56,6 +57,7 @@ export default function MyPageScreen() {
         {user ? (
           <>
             <ProfileCard user={user} />
+            <MyLibrarySection />
             <KidsShortcutCard />
             <SettingsList />
 
