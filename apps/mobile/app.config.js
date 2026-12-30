@@ -57,8 +57,13 @@ module.exports = ({ config }) => {
     android: { ...config.android, googleServicesFile: ANDROID_FILE },
     plugins: [
       ...(config.plugins ?? []),
-      "@react-native-firebase/app",
+      // iOS: RNFB 26.x는 기본으로 Firebase를 SPM으로 받는데 정적 링크와 함께 쓸 수 없어 CocoaPods로 받게 한다(disableSPM).
+      ["@react-native-firebase/app", { ios: { disableSPM: true } }],
       "@react-native-firebase/auth",
+      // iOS: Swift 포드(FirebaseAuth 등)의 헤더가 잡히도록 CocoaPods를 정적 프레임워크로 빌드한다(plugins/withIosStaticFrameworks.js).
+      "./plugins/withIosStaticFrameworks",
+      // iOS: iOS 27용 Expo 템플릿은 AppDelegate에 RNFB 플러그인이 찾는 삽입 위치가 없어 FirebaseApp.configure()를 직접 넣는다.
+      "./plugins/withIosFirebaseConfigure",
       ["@react-native-google-signin/google-signin", { iosUrlScheme: urlScheme }],
       "expo-apple-authentication",
     ],
