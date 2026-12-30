@@ -91,6 +91,7 @@ export interface ApiCategoryItem {
   name: string;
 }
 
+/** `BookSummary`. `rating`·`pageCount`는 예스24가 주지 않으면 null이거나 아예 빠진다(서버 스키마상 선택). */
 export interface ApiBookSummary {
   isbn13: string;
   title: string;
@@ -99,9 +100,10 @@ export interface ApiBookSummary {
   coverUrl: string;
   pubDate: string;
   categoryCode: CategoryCode;
-  sourceCategory?: string;
-  rating: number | null;
-  pageCount: number | null;
+  /** 예스24 원래 분류명 */
+  sourceCategory: string;
+  rating?: number | null;
+  pageCount?: number | null;
   buyUrl: string;
 }
 
