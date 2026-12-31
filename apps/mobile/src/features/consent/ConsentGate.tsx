@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react-native";
 import { LIVE_API, describeError } from "@/shared/api";
@@ -11,6 +12,12 @@ import { LEGAL_EFFECTIVE_DATE, PRIVACY_SECTIONS, TERMS_SECTIONS } from "@/featur
 import { CONSENT_APP, consentVersionFromDate, missingConsents, type RequiredConsent } from "./consents";
 
 const VERSION = consentVersionFromDate(LEGAL_EFFECTIVE_DATE);
+
+/**
+ * 다른 화면(로그인 모달)이 닫힌 뒤 동의 화면을 띄우기까지 기다리는 시간. iOS는 루트 뷰 컨트롤러가 다른 화면을 내려놓는 중이면
+ * 새 모달 표시를 거부해서(RN이 다시 시도하지 않는다) 동의 화면이 조용히 사라질 수 있다.
+ */
+const PRESENT_DELAY_MS = 450;
 
 const LABELS: Record<RequiredConsent, string> = {
   terms: "이용약관에 동의합니다",
@@ -48,9 +55,25 @@ export default function ConsentGate() {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [recheck, setRecheck] = useState(0);
+  const [presentKey, setPresentKey] = useState(0);
+  const [settled, setSettled] = useState(false);
   const guard = useRef(false);
   /** 이번에 이미 서버에 기록한 항목. 일부만 기록되고 실패해 다시 누를 때 같은 동의를 또 쌓지 않는다. */
   const saved = useRef<Set<RequiredConsent>>(new Set());
+  /** 마지막으로 받은 "빠진 동의" 목록의 식별값. 같은 결과를 다시 받으면 입력 중이던 체크 상태를 지우지 않는다. */
+  const lastKey = useRef("");
+  /** 동의 화면이 실제로 화면에 나타났는지(Modal `onShow`). 나타나지 않았으면 포그라운드에서 다시 띄운다. */
+  const presented = useRef(false);
+  const pathname = usePathname();
+
+  // 앱이 포그라운드로 돌아올 때 다시 확인한다. 표시가 누락됐거나 백그라운드 사이에 약관 버전이 바뀐 경우를 바로잡는다.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") setRecheck((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
 
   useEffect(() => {
     if (!uid) return;
@@ -59,21 +82,39 @@ export default function ConsentGate() {
       .then((list) => {
         if (!alive) return;
         const missing = missingConsents(list, VERSION);
-        saved.current = new Set();
-        setChecked([]);
-        setDoc(null);
-        setError(null);
+        const key = `${uid}|${missing.join(",")}`;
+        if (key !== lastKey.current) {
+          lastKey.current = key;
+          saved.current = new Set();
+          setChecked([]);
+          setDoc(null);
+          setError(null);
+        }
         setPending(missing.length > 0 ? { uid, missing } : null);
+        // 동의 화면이 필요한데 화면에 나타난 적이 없으면(iOS가 표시를 거부했을 때) 다시 띄운다.
+        if (missing.length > 0 && !presented.current) setPresentKey((k) => k + 1);
       })
       .catch(() => {
-        // 확인하지 못했다. 다른 화면이 각자 오류를 보여 주고, 다음 접속에 다시 확인한다.
+        // 확인하지 못했다. 다른 화면이 각자 오류를 보여 주고, 다음 접속·포그라운드에 다시 확인한다.
       });
     return () => {
       alive = false;
     };
-  }, [uid, accountVersion]);
+  }, [uid, accountVersion, recheck]);
 
   const open = !!uid && pending?.uid === uid;
+  // 로그인 모달이 열려 있는 동안에는 기다렸다가, 닫힌 뒤 잠깐 안정화하고 띄운다
+  const wanted = open && pathname !== "/login";
+  useEffect(() => {
+    if (!wanted) return;
+    const timer = setTimeout(() => setSettled(true), PRESENT_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      setSettled(false);
+      presented.current = false;
+    };
+  }, [wanted]);
+  const visible = wanted && settled;
   const missing = open ? pending.missing : [];
   const allChecked = missing.length > 0 && missing.every((t) => checked.includes(t));
 
@@ -119,9 +160,13 @@ export default function ConsentGate() {
 
   return (
     <Modal
-      visible={open}
+      key={presentKey}
+      visible={visible}
       animationType="slide"
       statusBarTranslucent
+      onShow={() => {
+        presented.current = true;
+      }}
       onRequestClose={() => {
         // 약관을 읽는 중이면 동의 화면으로 돌아간다. 동의 화면 자체는 뒤로 가기로 닫지 못한다.
         if (doc) setDoc(null);
