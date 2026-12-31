@@ -9,14 +9,13 @@ export type {
   ApiGoalItem,
   ApiLibrariesResponse,
   ApiLibrary,
+  ApiLibrarianBook,
   ApiLibrarianMessage,
+  ApiLibrarianReply,
   ApiManualBook,
   ApiMe,
-  ApiRecommendationResponse,
-  ApiRecommendItem,
   ApiRecordItem,
   ApiStatsResponse,
-  ApiVote,
 } from "./bookok";
 export { describeError } from "./errors";
 export { catalog, type SearchPage } from "./catalog";

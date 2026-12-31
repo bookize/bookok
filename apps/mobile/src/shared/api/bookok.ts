@@ -10,36 +10,7 @@ import { request } from "./http";
 
 const P = "/api/v1";
 
-/* ───────────── 추천·피드백·클릭·도서관 (공개) ───────────── */
-
-export type ApiVote = "like" | "already_read" | "dislike";
-
-/**
- * `POST /recommendations` 본문(`RecommendRequest`). 추천 조건은 **고민 하나**다. 앞뒤 공백을 지운 뒤 1~500자가 아니면 400.
- * 예전의 `ageGroup`·`kdc`·`pageRange`는 서버가 받아도 무시하므로(전환기 호환) 보내지 않는다. 연령·선호 조건은 서버에
- * 선호 조건 API(`/me/preferences`, bookok-api 이슈 #126)가 생기면 그쪽으로 연결한다.
- */
-export interface ApiRecommendationRequest {
-  concern: string;
-}
-
-export interface ApiRecommendItem {
-  isbn: string;
-  title: string;
-  author: string;
-  coverUrl: string;
-  pages: number | null;
-  reason: string;
-  reasonType: "llm" | "template";
-  buyUrl: string;
-}
-
-/** `RecommendResponse`. 서버는 책 3권과 `concernApplied`(재순위 LLM 장애로 고민을 반영하지 못했으면 false)를 준다. */
-export interface ApiRecommendationResponse {
-  requestId: string;
-  concernApplied: boolean;
-  items: ApiRecommendItem[];
-}
+/* ───────────── 도서관 (공개) ───────────── */
 
 export interface ApiLibrary {
   name: string;
@@ -54,28 +25,6 @@ export interface ApiLibrariesResponse {
   status: "ok" | "none" | "unavailable";
   baseDate: string;
   libraries: ApiLibrary[];
-}
-
-const RECOMMEND_TIMEOUT_MS = 60_000;
-
-export function postRecommendations(body: ApiRecommendationRequest): Promise<ApiRecommendationResponse> {
-  return request(`${P}/recommendations`, { method: "POST", body, timeoutMs: RECOMMEND_TIMEOUT_MS });
-}
-
-/** `POST /recommendations/{requestId}/feedback` (204). isbn은 13자리 숫자 */
-export function postFeedback(body: { requestId: string; isbn: string; vote: ApiVote }): Promise<void> {
-  return request(`${P}/recommendations/${encodeURIComponent(body.requestId)}/feedback`, {
-    method: "POST",
-    body: { isbn: body.isbn, vote: body.vote },
-  });
-}
-
-/** `POST /recommendations/{requestId}/clicks` (204). isbn은 13자리 숫자 */
-export function postClick(body: { requestId: string; isbn: string; target: "buy" }): Promise<void> {
-  return request(`${P}/recommendations/${encodeURIComponent(body.requestId)}/clicks`, {
-    method: "POST",
-    body: { isbn: body.isbn, target: body.target },
-  });
 }
 
 export function getBookLibraries(isbn: string, region: string): Promise<ApiLibrariesResponse> {
@@ -341,10 +290,29 @@ export interface ApiLibrarianMessage {
   content: string;
 }
 
-/** POST /api/v1/librarian/messages — 하루 30회(KST 자정 초기화). 응답은 `{ content }`. */
+/** AI 사서가 답과 함께 추천한 책. 예스24에서 찾은 성인 도서 중 AI가 고른 책만 온다(bookok-api #129). */
+export interface ApiLibrarianBook {
+  isbn13: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  coverUrl: string | null;
+  /** 5점 만점 0.5 단위. 평점이 없으면 null */
+  displayRating: number | null;
+  ratingSource: "yes24" | null;
+  buyUrl: string | null;
+}
+
+export interface ApiLibrarianReply {
+  content: string;
+  /** 최대 3권. 책이 필요 없는 말이거나 못 찾으면 빈 목록. 이 필드가 생기기 전의 서버는 보내지 않는다 */
+  books?: ApiLibrarianBook[];
+}
+
+/** POST /api/v1/librarian/messages — 하루 30회(KST 자정 초기화). 응답은 `{ content, books }`. */
 export function sendLibrarianMessage(body: {
   message: string;
   history: ApiLibrarianMessage[];
-}): Promise<{ content: string }> {
+}): Promise<ApiLibrarianReply> {
   return request("/api/v1/librarian/messages", { method: "POST", auth: true, body, timeoutMs: 45_000 });
 }
