@@ -7,6 +7,7 @@ import { AuthProvider } from "@/shared/auth";
 import { MockStoreProvider } from "@/shared/mock";
 import { ToastProvider } from "@/shared/ui";
 import RestoreAccountGate from "@/features/account/RestoreAccountGate";
+import ConsentGate from "@/features/consent/ConsentGate";
 
 export const unstable_settings = { initialRouteName: "splash" };
 
@@ -38,6 +39,8 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
               <Stack.Screen name="login" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
             </Stack>
+            {/* 동의 이력을 확인하는 동안 앱을 덮는 투명 막이 화면 위에 오도록 Stack 뒤에 둔다 */}
+            <ConsentGate />
           </ToastProvider>
         </AuthProvider>
       </MockStoreProvider>

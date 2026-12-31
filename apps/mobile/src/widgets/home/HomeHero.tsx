@@ -1,14 +1,15 @@
 import { Pressable, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { BookMarked } from "lucide-react-native";
-import { useAuth } from "@/shared/auth";
+import { useAuth, useMyNickname } from "@/shared/auth";
 import { SITE } from "@/shared/lib/site";
 
-/** 홈 상단 인사 + 책 기록하기 카드 */
+/** 홈 상단 인사 + 책 기록하기 카드. 인사의 이름은 서버에 저장한 닉네임이 있으면 그것을, 없으면 로그인 계정의 이름을 쓴다. */
 export default function HomeHero() {
   const router = useRouter();
   const { user } = useAuth();
-  const name = user?.displayName?.split(" ")[0];
+  const nickname = useMyNickname();
+  const name = nickname || user?.displayName?.split(" ")[0];
   return (
     <View className="px-5 pt-6">
       <View className="rounded-[32px] border border-emerald-100 p-6" style={{ backgroundColor: "rgba(236,253,245,0.6)" }}>

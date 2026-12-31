@@ -164,17 +164,35 @@ export interface ApiDeleteMeBody {
   appleAuthorizationCode: string;
 }
 
-export interface ApiConsentItem {
-  type: string;
+/** 약관 동의 종류(서버 `ConsentType`). 성인 앱은 terms·privacy·age14를 쓴다. 나머지는 키즈·마케팅·고민 AI 처리용이다. */
+export type ApiConsentType = "terms" | "privacy" | "age14" | "marketing" | "concern_ai" | "kids_terms" | "kids_community";
+
+/** 동의를 받은 앱(서버 `app`) */
+export type ApiConsentApp = "kids" | "adult" | "web";
+
+/** `GET /me/consents`의 한 건(`ConsentResponse`). 철회하면 `withdrawnAt`이 채워진다. */
+export interface ApiConsent {
+  consentType: ApiConsentType;
   version: string;
-  agreedAt?: string;
+  app: ApiConsentApp;
+  agreedAt: string;
+  withdrawnAt: string | null;
+}
+
+/** `POST /me/consents` 본문(`ConsentRequest`). 동의 한 종류당 한 번 부른다. */
+export interface ApiConsentBody {
+  consentType: ApiConsentType;
+  /** 동의한 약관의 버전(1~50자) */
+  version: string;
+  app: ApiConsentApp;
 }
 
 export function getMe(): Promise<ApiMe> {
   return request(`${P}/me`, { auth: true });
 }
 
-export function updateMe(body: { nickname?: string | null }): Promise<ApiMe> {
+/** 닉네임 수정(`UpdateMeRequest`). 서버가 앞뒤 공백을 지운 뒤 1~20자(글자 수)만 받는다. 아니면 400 */
+export function updateMe(body: { nickname: string }): Promise<ApiMe> {
   return request(`${P}/me`, { method: "PATCH", auth: true, body });
 }
 
@@ -188,11 +206,13 @@ export function restoreMe(): Promise<ApiMe> {
   return request(`${P}/me/restore`, { method: "POST", auth: true });
 }
 
-export function getConsents(): Promise<{ items: ApiConsentItem[] }> {
+/** 약관 동의 이력 전체(오래된 것부터). 같은 약관에 다시 동의했으면 여러 건이다. 배열로 온다 */
+export function getConsents(): Promise<ApiConsent[]> {
   return request(`${P}/me/consents`, { auth: true });
 }
 
-export function postConsent(body: { type: string; version: string }): Promise<ApiConsentItem> {
+/** 동의할 때마다 이력을 한 건 쌓는다(이미 동의한 약관이어도 새로 쌓인다). */
+export function postConsent(body: ApiConsentBody): Promise<ApiConsent> {
   return request(`${P}/me/consents`, { method: "POST", auth: true, body });
 }
 

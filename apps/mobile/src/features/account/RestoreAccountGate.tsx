@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Text } from "react-native";
 import { ApiError, LIVE_API, describeError } from "@/shared/api";
 import { getMe, restoreMe } from "@/shared/api/bookok";
-import { notifyAccountRestored, useAuth } from "@/shared/auth";
+import { notifyAccountChanged, useAuth } from "@/shared/auth";
 import { notifyGoalsChanged } from "@/shared/goals";
 import { notifyRecordsChanged } from "@/shared/records";
 import { ConfirmDialog, useToast } from "@/shared/ui";
@@ -48,7 +48,7 @@ export default function RestoreAccountGate() {
       setPendingUid(null);
       setError(null);
       // 복구 전에는 모든 조회가 막혀 있었으니 닉네임·기록·통계·목표를 다시 불러온다
-      notifyAccountRestored();
+      notifyAccountChanged();
       notifyRecordsChanged();
       notifyGoalsChanged();
       toast.success("계정을 복구했어요. 다시 만나서 반가워요!");

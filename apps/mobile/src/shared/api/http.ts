@@ -97,7 +97,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     controller.abort();
   }, timeoutMs);
 
+  // 시간 제한은 응답 헤더를 받은 뒤 본문을 다 읽을 때까지 유지한다. fetch는 헤더만 받고 먼저 끝날 수 있어서(스트리밍 구현),
+  // 제한을 거기서 풀면 본문이 멈췄을 때 `res.text()`가 영영 끝나지 않고 호출한 화면이 멈춘다. 시간이 지나면 abort로 본문 읽기도
+  // 실패하게(구현이 abort에 반응하지 않아도 되도록 경쟁시켜) NetworkError로 알린다.
+  const aborted = new Promise<never>((_, reject) => controller.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true }));
+  aborted.catch(() => undefined); // 아무도 기다리지 않을 때(헤더 단계에서 abort) 처리되지 않은 거부로 남지 않게 한다
+
   let res: Response;
+  let text = "";
   try {
     res = await fetch(buildUrl(path, query), {
       method,
@@ -105,6 +112,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: controller.signal,
     });
+    if (res.status !== 204) text = await Promise.race([res.text(), aborted]);
   } catch {
     throw new NetworkError(timedOut);
   } finally {
@@ -113,7 +121,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (res.status === 204) return undefined as T;
 
-  const text = await res.text();
   let json: unknown = null;
   if (text) {
     try {
