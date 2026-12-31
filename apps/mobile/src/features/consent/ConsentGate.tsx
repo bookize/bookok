@@ -3,7 +3,7 @@ import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, 
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react-native";
-import { LIVE_API, describeError } from "@/shared/api";
+import { ApiError, LIVE_API, describeError } from "@/shared/api";
 import { getConsents, postConsent } from "@/shared/api/bookok";
 import { useAccountVersion, useAuth } from "@/shared/auth";
 import { COLORS } from "@/shared/lib/site";
@@ -129,14 +129,21 @@ export default function ConsentGate() {
         if (missing.length > 0 && !presented.current) setPresentKey((k) => k + 1);
         setCheckedUid(uid);
       })
-      .catch(() => {
-        // 확인하지 못했다. 다른 화면이 각자 오류를 보여 주고, 다음 접속·포그라운드에 다시 확인한다.
-        if (alive) setCheckedUid(uid);
+      .catch((e) => {
+        if (!alive || startedIn !== epoch.current) return;
+        // 탈퇴 유예 중(403 `account_deleted`)은 확인을 마친 것이 아니다. 복구 안내가 뜨고, 복구하면 다시 확인한다(그때까지 덮개를 유지한다).
+        if (e instanceof ApiError && e.status === 403 && e.code === "account_deleted") return;
+        // 그 밖에 확인하지 못했다. 다른 화면이 각자 오류를 보여 주고, 다음 접속·포그라운드에 다시 확인한다.
+        setCheckedUid(uid);
       });
     return () => {
       alive = false;
     };
   }, [uid, accountVersion, recheck]);
+
+  // 회원이 바뀌거나(로그아웃·다른 계정·같은 계정으로 다시 로그인) 로그아웃하면 "확인을 마쳤다"는 표시를 지운다. 안 지우면 같은 계정으로
+  // 다시 로그인했을 때 조회가 끝나기 전까지 앱을 막지 못한다.
+  useEffect(() => () => setCheckedUid(null), [uid]);
 
   const checking = !!uid && checkedUid !== uid;
   const open = !!uid && pending?.uid === uid;
