@@ -13,12 +13,8 @@ const isServerRequest = (requestId: string): boolean => !requestId.startsWith("m
 
 export async function fetchRecommendations(req: RecommendRequest): Promise<RecommendResponse> {
   if (!LIVE_API) return fetchMockRecommendations(req);
-  const res = await bookokApi.postRecommendations({
-    ageGroup: req.ageGroup,
-    kdc: req.kdc,
-    pageRange: req.pageRange,
-    concern: req.concern,
-  });
+  // 서버는 고민만 본다. 입력 화면의 연령·분야·분량은 서버가 받아도 무시하므로 보내지 않는다(bookok-api `RecommendRequest`).
+  const res = await bookokApi.postRecommendations({ concern: req.concern.trim() });
   const items: RecommendItem[] = res.items.map((item) => ({
     isbn: item.isbn,
     title: item.title,
@@ -34,14 +30,15 @@ export async function fetchRecommendations(req: RecommendRequest): Promise<Recom
     requestId: res.requestId,
     concernApplied: res.concernApplied,
     items,
-    relaxSuggestions: res.relaxSuggestions ?? [],
+    // 서버는 분량 완화 제안을 주지 않는다(조건이 고민 하나라서). 목업 모드의 미리보기에서만 나타난다.
+    relaxSuggestions: [],
   };
 }
 
 export function describeRecommendError(err: unknown): string {
-  if (err instanceof ApiError && err.status === 400) {
-    if (err.field === "concern") return "고민 내용을 1자 이상 500자 이하로 입력해 주세요.";
-    if (err.field === "kdc") return "관심 분야를 1~3개 선택해 주세요.";
+  // 서버가 검증하는 입력은 고민(`concern`) 하나다. 분야(`kdc`) 등 옛 조건은 보내지 않으니 그 필드의 400은 오지 않는다.
+  if (err instanceof ApiError && err.status === 400 && err.field === "concern") {
+    return "고민 내용을 1자 이상 500자 이하로 입력해 주세요.";
   }
   return describeError(err);
 }

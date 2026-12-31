@@ -17,6 +17,7 @@ npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — re
 npx expo start              # start the dev server
 npx expo lint               # lint
 npx tsc --noEmit            # typecheck
+npm run check:api           # bookok.ts의 호출 경로·메서드가 서버 openapi.json에 있는지 확인(운영 서버 기준, 네트워크 필요)
 npx expo-doctor             # diagnose dependency and config issues
 npx expo install --fix      # fix incompatible package versions
 ```

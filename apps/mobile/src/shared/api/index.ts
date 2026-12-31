@@ -1,4 +1,4 @@
-export { API_BASE_URL, LIBRARIAN_API_LIVE, LIVE_API, USE_V1_API } from "./config";
+export { API_BASE_URL, LIBRARIAN_API_LIVE, LIVE_API } from "./config";
 export { ApiError, hasAuthTokenProvider, NetworkError, request, setAuthTokenProvider, type RequestOptions } from "./http";
 export * as bookokApi from "./bookok";
 export type {
