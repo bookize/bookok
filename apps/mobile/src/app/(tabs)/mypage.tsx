@@ -4,7 +4,6 @@ import { useRouter } from "expo-router";
 import { LogOut, Trash2, UserRound } from "lucide-react-native";
 import { useAuth } from "@/shared/auth";
 import { AppHeader, ConfirmDialog, EmptyState, Screen, useToast } from "@/shared/ui";
-import KidsShortcutCard from "@/features/mypage/KidsShortcutCard";
 import MyLibrarySection from "@/features/mypage/MyLibrarySection";
 import ProfileCard from "@/features/mypage/ProfileCard";
 import SettingsList from "@/features/mypage/SettingsList";
@@ -70,7 +69,6 @@ export default function MyPageScreen() {
           <>
             <ProfileCard user={user} />
             <MyLibrarySection />
-            <KidsShortcutCard />
             <SettingsList />
 
             <Pressable
@@ -134,7 +132,6 @@ export default function MyPageScreen() {
               actionLabel="로그인하기"
               onAction={() => router.push("/login")}
             />
-            <KidsShortcutCard />
             <SettingsList />
           </>
         )}
