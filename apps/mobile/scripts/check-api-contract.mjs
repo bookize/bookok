@@ -114,7 +114,16 @@ for (const call of findRequestCalls(source)) {
     problems.push(`bookok.ts:${line} 경로 문자열 뒤에 다른 표현식이 이어져요(연결·계산 금지): ${rest.slice(0, 40)}`);
     continue;
   }
-  const method = (argText.match(/method:\s*"(\w+)"/)?.[1] ?? "GET").toUpperCase();
+  // `method`가 있으면 큰따옴표·작은따옴표·백틱 문자열이어야 한다. 값이 변수 등이라 읽지 못하면 GET으로 가정하지 않고 실패시킨다.
+  let method = "GET";
+  if (/\bmethod\s*:/.test(argText)) {
+    const written = argText.match(/\bmethod\s*:\s*(["'`])(\w+)\1/)?.[2];
+    if (!written) {
+      problems.push(`bookok.ts:${line} method 값을 문자열로 읽지 못했어요(변수·계산 금지)`);
+      continue;
+    }
+    method = written.toUpperCase();
+  }
   const path = normalize(literal);
   checked++;
   if (!path.startsWith("/api/v1/")) problems.push(`bookok.ts:${line} ${method} ${path} — /api/v1이 아니에요(구 경로)`);
