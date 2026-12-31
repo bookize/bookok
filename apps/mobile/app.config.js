@@ -15,6 +15,13 @@ const ANDROID_FILE = process.env.GOOGLE_SERVICES_JSON || "./google-services.json
 const IOS_FILE = process.env.GOOGLE_SERVICE_INFO_PLIST || "./GoogleService-Info.plist";
 const PACKAGE = "com.bookok.reader";
 
+/**
+ * 카카오 네이티브 앱 키. 앱에 들어가는 값이라 비밀은 아니지만 저장소에는 두지 않고 EAS 환경변수로 받는다.
+ * 북콕 키즈·웹과 **같은 카카오 앱**의 키여야 한다. Firebase `oidc.kakao`가 네이티브 앱 키 하나만 받고, 앱이 다르면
+ * 같은 사람의 카카오 회원번호가 달라져 키즈 회원과 이어지지 않는다(bookok-api docs/design.md "인증").
+ */
+const KAKAO_NATIVE_APP_KEY = (process.env.EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY ?? "").trim();
+
 function read(file) {
   try {
     return fs.readFileSync(path.resolve(__dirname, file), "utf8");
@@ -58,11 +65,22 @@ module.exports = ({ config }) => {
   if (easStoreBuild && !process.env.EXPO_PUBLIC_BOOKOK_API_URL) {
     throw new Error("[app.config] EXPO_PUBLIC_BOOKOK_API_URL이 없습니다. 스토어 빌드는 운영 서버 주소(https://api.bookok.kr)가 들어가야 합니다.");
   }
+  if (easStoreBuild && !KAKAO_NATIVE_APP_KEY) {
+    throw new Error(
+      "[app.config] EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY가 없습니다. 스토어 빌드에는 카카오 로그인용 네이티브 앱 키(북콕 키즈와 같은 카카오 앱)가 들어가야 합니다.",
+    );
+  }
 
   if ((androidText || plistText) && !firebaseReady) {
     console.warn("[app.config] Firebase 설정 파일이 일부만 있거나 내용을 읽지 못했습니다. 개발 빌드의 로그인은 목업으로 동작합니다.");
   }
   if (!firebaseReady) return config;
+
+  // 카카오 로그인은 Firebase 로그인 위에서 동작하므로 Firebase 설정이 있고 키도 있을 때만 켠다. 키가 없는 개발 빌드에서는 버튼이 안 나온다.
+  const kakaoReady = KAKAO_NATIVE_APP_KEY.length > 0;
+  if (!kakaoReady) {
+    console.warn("[app.config] EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY가 없어 카카오 로그인 없이 빌드합니다.");
+  }
 
   return {
     ...config,
@@ -79,7 +97,21 @@ module.exports = ({ config }) => {
       "./plugins/withIosFirebaseConfigure",
       ["@react-native-google-signin/google-signin", { iosUrlScheme: urlScheme }],
       "expo-apple-authentication",
+      ...(kakaoReady
+        ? [
+            // 카카오 SDK 초기화에 쓰는 네이티브 앱 키와 로그인 결과를 받는 화면(Android)·URL 처리(iOS).
+            ["@react-native-kakao/core", { nativeAppKey: KAKAO_NATIVE_APP_KEY, android: { authCodeHandlerActivity: true }, ios: { handleKakaoOpenUrl: true } }],
+            // Android: 카카오 SDK는 자체 Maven 저장소에서 받는다. iOS 설정은 위 withIosStaticFrameworks가 맡는다.
+            ["expo-build-properties", { android: { extraMavenRepos: ["https://devrepo.kakao.com/nexus/content/groups/public/"] } }],
+          ]
+        : []),
     ],
-    extra: { ...config.extra, firebaseReady: true, googleWebClientId: webClientId },
+    extra: {
+      ...config.extra,
+      firebaseReady: true,
+      googleWebClientId: webClientId,
+      kakaoReady,
+      kakaoNativeAppKey: kakaoReady ? KAKAO_NATIVE_APP_KEY : undefined,
+    },
   };
 };

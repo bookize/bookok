@@ -32,7 +32,7 @@ export function describeReauthError(err: unknown): string | null {
   const code = String((err as { code?: unknown } | null)?.code ?? "");
   switch (code) {
     case "auth/user-mismatch":
-      // 다른 Google 계정을 골랐을 때
+      // 다른 Google·카카오 계정으로 로그인했을 때
       return "지금 로그인한 계정으로 다시 로그인해 주세요.";
     case "auth/missing-password":
       return "비밀번호를 입력해 주세요.";

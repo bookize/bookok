@@ -1,5 +1,5 @@
 /** 로그인 방식. 서버는 토큰의 제공업체를 google·apple·email·kakao로 구분한다(bookok-api `app/core/auth.py`). */
-export type SignInMethod = "google" | "apple" | "email";
+export type SignInMethod = "google" | "apple" | "kakao" | "email";
 
 /** 화면이 보는 로그인 사용자. `displayName`·`email`은 기존 목업 사용자(MockUser)와 같은 모양이다. */
 export interface AuthUser {
