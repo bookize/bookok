@@ -15,18 +15,24 @@ export interface NicknameSheetProps {
 
 /** 닉네임 변경 시트(MY 프로필). 서버 규칙(앞뒤 공백을 뺀 1~20자)대로 검사하고 `PATCH /api/v1/me`로 저장한다. */
 export default function NicknameSheet({ open, onClose, initial }: NicknameSheetProps) {
+  // 저장 중인지는 시트가 쥔다. 폼이 쥐면 배경 터치·Android 뒤로 가기로 시트가 닫혀 폼이 사라진 뒤, 끝난 저장이 다시 연 새 폼을 닫아 버린다.
+  const [busy, setBusy] = useState(false);
   // 닫히면 폼을 언마운트해 열 때마다 현재 이름으로 다시 채운다.
   return (
-    <BottomSheet open={open} onClose={onClose} label="닉네임 변경">
-      {open ? <NicknameForm initial={initial} onClose={onClose} /> : null}
+    <BottomSheet open={open} onClose={() => !busy && onClose()} label="닉네임 변경">
+      {open ? <NicknameForm initial={initial} busy={busy} onBusyChange={setBusy} onClose={onClose} /> : null}
     </BottomSheet>
   );
 }
 
-function NicknameForm({ initial, onClose }: Omit<NicknameSheetProps, "open">) {
+interface NicknameFormProps extends Omit<NicknameSheetProps, "open"> {
+  busy: boolean;
+  onBusyChange: (busy: boolean) => void;
+}
+
+function NicknameForm({ initial, busy, onBusyChange: setBusy, onClose }: NicknameFormProps) {
   const toast = useToast();
   const [text, setText] = useState(() => Array.from(initial).slice(0, NICKNAME_MAX).join(""));
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const guard = useRef(false);
 
