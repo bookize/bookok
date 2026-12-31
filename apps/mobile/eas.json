@@ -1,0 +1,42 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "distribution": "internal",
+      "environment": "development",
+      "android": { "buildType": "apk", "gradleCommand": ":app:assembleDebug" },
+      "ios": { "simulator": true, "buildConfiguration": "Debug" },
+      "env": {
+        "EXPO_PUBLIC_BOOKOK_API_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_LIBRARIAN_API": "live"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "buildType": "apk" },
+      "env": {
+        "EXPO_PUBLIC_BOOKOK_API_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_LIBRARIAN_API": "live"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_BOOKOK_API_URL": "https://api.bookok.kr",
+        "EXPO_PUBLIC_LIBRARIAN_API": "live"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6852937212"
+      }
+    }
+  }
+}
