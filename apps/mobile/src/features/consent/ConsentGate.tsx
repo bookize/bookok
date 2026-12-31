@@ -159,6 +159,9 @@ export default function ConsentGate() {
     };
   }, [wanted]);
   const visible = wanted && settled;
+  // 조회가 끝나 동의가 필요하다고 나왔는데 동의 화면이 안정화 대기(450ms) 중이면 아직 앱이 열려 있다. 이 틈에도 덮개를 유지한다.
+  // 대기가 끝나면 덮개를 걷으므로, 네이티브가 표시를 거부해도 앱이 영구히 막히지 않고 재확인(포그라운드)으로 다시 띄운다.
+  const blocking = checking || (wanted && !settled);
   const missing = open ? pending.missing : [];
   const allChecked = missing.length > 0 && missing.every((t) => checked.includes(t));
 
@@ -315,7 +318,7 @@ export default function ConsentGate() {
 
   return (
     <>
-      {checking ? <CheckingOverlay /> : null}
+      {blocking ? <CheckingOverlay /> : null}
       {modal}
     </>
   );
