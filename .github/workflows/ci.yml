@@ -1,7 +1,12 @@
 name: CI
+
+# PR을 열면: 비밀값 검사(static-check) · 웹/공용 패키지 검사(check) · 모바일 검사(mobile-check)가 돌고, 같은 시각에 CodeRabbit(GitHub 앱,
+# 공개 저장소는 무료)이 변경을 읽고 리뷰 스레드를 남긴다. 검사가 통과하면 자동 병합을 켜고, 실제 병합은 저장소 ruleset이 정한 조건
+# (필수 검사 + CodeRabbit 리뷰 완료 + 모든 리뷰 스레드 해결)이 채워지면 GitHub가 한다. 설정과 사용법은 docs/ci-ai-review.md,
+# 리뷰 규칙은 .coderabbit.yaml.
 on:
   pull_request:
-    # draft를 해제(ready_for_review)하거나 no-automerge 라벨을 떼면(unlabeled) 다시 돌아 자동 병합된다
+    # draft를 해제(ready_for_review)하거나 no-automerge 라벨을 떼면(unlabeled) 다시 돌아 자동 병합이 켜진다
     types: [opened, synchronize, reopened, ready_for_review, unlabeled]
   push:
     branches: [main]
@@ -10,6 +15,24 @@ permissions:
   contents: read
 
 jobs:
+  # 공개 저장소라 비밀값이 한 번이라도 커밋되면 바로 노출된다. PR의 모든 커밋을 검사한다.
+  static-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan secrets with gitleaks
+        run: |
+          GITLEAKS_VERSION=8.24.2
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            /tmp/gitleaks git --redact --no-banner --log-opts="${{ github.event.pull_request.base.sha }}..HEAD"
+          else
+            /tmp/gitleaks git --redact --no-banner --log-opts="-n 1"
+          fi
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -31,17 +54,33 @@ jobs:
       - name: Supabase 의존성 잔존 금지
         run: "! grep -rn --include='*.ts' --include='*.tsx' '@supabase/' apps packages"
 
-  # 테스트(check)가 통과한 PR을 자동으로 squash 병합한다. bookok-api 저장소와 같은 절차다.
-  #
-  # bookok-api는 공개 저장소라 ruleset의 필수 검사가 병합을 막고, 이 잡은 GitHub 자동 병합을 켜기만 한다.
-  # 이 저장소는 비공개·무료 플랜이라 브랜치 보호와 ruleset, 자동 병합 기능을 쓸 수 없다. 그래서 "테스트
-  # 통과 -> 병합"을 이 잡이 직접 한다. 한계:
-  #   - 병합 버튼을 막지는 못한다. 누구든 CI가 끝나기 전에 직접 병합할 수 있다(강제하려면 GitHub Team
-  #     플랜 또는 공개 저장소가 필요하다).
-  #   - GITHUB_TOKEN으로 병합하면 main의 push CI가 다시 돌지 않는다(GitHub 정책).
-  # 막으려면 PR을 draft로 두거나 `no-automerge` 라벨을 단다. 라벨을 떼면 다시 돌아 병합된다.
+  # 모바일 앱(apps/mobile)은 npm workspaces 밖이라 위 check가 보지 못한다. 타입과 린트를 여기서 막는다.
+  mobile-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+      - run: npm ci
+      - name: 타입 검사
+        run: npx tsc --noEmit -p tsconfig.json
+      - name: 린트
+        run: npx expo lint
+
+  # 병합은 이 잡이 하지 않는다. 검사가 통과하면 GitHub 자동 병합만 켠다. 실제 병합은 ruleset이 정한 조건(필수 검사 통과 +
+  # CodeRabbit 리뷰 완료 + 모든 리뷰 스레드 해결)이 채워진 순간 GitHub가 squash로 한다. 리뷰 스레드를 해결하면 병합된다.
+  # 막으려면 PR을 draft로 두거나 `no-automerge` 라벨을 단다. base가 main이 아닌 쌓은 PR은 자동 병합하지 않는다.
+  # GITHUB_TOKEN으로 켜면 병합 뒤 main의 push CI는 다시 돌지 않는다(GitHub 정책). PR에서 같은 검사를 이미 통과했다.
   auto-merge:
-    needs: [check]
+    needs: [static-check, check, mobile-check]
     if: >-
       github.event_name == 'pull_request' &&
       github.event.pull_request.base.ref == 'main' &&
@@ -55,26 +94,14 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
-      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
     steps:
-      - name: 테스트한 커밋을 squash 병합
+      - name: Enable auto-merge
         run: |
-          # 이 잡이 시작될 때의 이벤트 정보는 오래됐을 수 있다. CI가 도는 동안 draft로 바뀌거나
-          # no-automerge 라벨이 붙었는지 병합 직전에 다시 확인한다.
-          if [[ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" == "true" ]]; then
-            echo "draft라서 병합하지 않습니다."
-            exit 0
-          fi
-          if [[ "$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels | map(.name) | index("no-automerge") != null')" == "true" ]]; then
-            echo "no-automerge 라벨이 있어 병합하지 않습니다."
-            exit 0
-          fi
-          # 커밋 제목은 PR 제목 + (#번호), 본문은 비운다(bookok-api와 같은 모양, 저장소 기본값에 의존하지 않는다).
-          # --match-head-commit: 테스트하지 않은 새 커밋이 푸시됐으면 병합하지 않는다
           TITLE="$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json title --jq .title)"
-          if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --delete-branch \
-              --subject "${TITLE} (#${PR_NUMBER})" --body "" --match-head-commit "$HEAD_SHA"; then
-            echo "PR #${PR_NUMBER}을 병합했습니다."
+          # 커밋 제목은 PR 제목 + (#번호), 본문은 비운다
+          if gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --auto --squash --delete-branch \
+              --subject "${TITLE} (#${PR_NUMBER})" --body ""; then
+            echo "PR #${PR_NUMBER}의 자동 병합을 켰습니다. CodeRabbit 리뷰가 끝나고 모든 리뷰 스레드를 해결하면 병합됩니다."
           else
-            echo "::warning::자동 병합하지 못했습니다(충돌, 새 커밋 푸시, 이미 병합됨 등). 확인 후 직접 병합해 주세요."
+            echo "::warning::자동 병합을 켜지 못했습니다. 저장소 설정의 'Allow auto-merge'와 main ruleset(필수 검사)이 있어야 합니다(docs/ci-ai-review.md). 확인 후 직접 병합해 주세요."
           fi
