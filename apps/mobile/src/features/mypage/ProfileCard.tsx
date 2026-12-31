@@ -2,9 +2,10 @@ import { useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Pencil } from "lucide-react-native";
 import { LIVE_API } from "@/shared/api";
-import { useMyNickname, type AuthUser } from "@/shared/auth";
+import { notifyAccountChanged, useMyNicknameState, type AuthUser } from "@/shared/auth";
 import { useReadingGoal } from "@/shared/goals";
 import { useStats } from "@/shared/records";
+import { useToast } from "@/shared/ui";
 import { todayKst } from "@/shared/lib/date";
 import { COLORS } from "@/shared/lib/site";
 import NicknameSheet from "./NicknameSheet";
@@ -15,9 +16,21 @@ import NicknameSheet from "./NicknameSheet";
  * 아래 요약은 읽은 책 권수와 올해 목표 달성률이다. 스크랩 수는 서버(bookok-api #125)가 준비되면 더한다.
  */
 export default function ProfileCard({ user }: { user: Pick<AuthUser, "displayName" | "email" | "method"> }) {
-  const nickname = useMyNickname();
+  const { nickname, status: nickStatus } = useMyNicknameState();
+  const toast = useToast();
   const [nickOpen, setNickOpen] = useState(false);
   const canEditNickname = LIVE_API && user.method !== "mock";
+  // 서버의 닉네임을 확인하기 전에 편집을 열면 "닉네임 없음"으로 오인해 표시 이름으로 덮어쓸 수 있다. 확인한 뒤에만 연다.
+  const nickReady = nickStatus === "ready";
+  const openNicknameEditor = () => {
+    if (nickReady) {
+      setNickOpen(true);
+      return;
+    }
+    // 실패했으면 다시 받아 보고, 받는 중이면 기다리게 안내한다
+    if (nickStatus === "error") notifyAccountChanged();
+    toast.info(nickStatus === "error" ? "닉네임을 불러오지 못해 다시 불러오고 있어요. 잠시 뒤에 눌러 주세요." : "닉네임을 불러오는 중이에요. 잠시 뒤에 눌러 주세요.");
+  };
   const { stats, error: statsError } = useStats({ period: "all" });
   const { goal, loading: goalLoading, error: goalError } = useReadingGoal(Number(todayKst().slice(0, 4)));
   const name = nickname || user.displayName || "독서인";
@@ -46,11 +59,12 @@ export default function ProfileCard({ user }: { user: Pick<AuthUser, "displayNam
         </View>
         {canEditNickname ? (
           <Pressable
-            onPress={() => setNickOpen(true)}
+            onPress={openNicknameEditor}
             accessibilityRole="button"
             accessibilityLabel="닉네임 변경"
+            accessibilityState={{ disabled: !nickReady }}
             hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
-            className="h-9 shrink-0 flex-row items-center gap-1 rounded-full border border-gray-200 px-3 active:opacity-60"
+            className={`h-9 shrink-0 flex-row items-center gap-1 rounded-full border border-gray-200 px-3 active:opacity-60 ${nickReady ? "" : "opacity-50"}`}
           >
             <Pencil size={13} color={COLORS.gray400} />
             <Text className="text-xs font-bold text-gray-500">변경</Text>
