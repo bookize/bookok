@@ -2,6 +2,7 @@
   "expo": {
     "name": "북콕",
     "slug": "bookok-reader",
+    "owner": "szunis-team",
     "version": "0.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -44,6 +45,11 @@
     ],
     "experiments": {
       "typedRoutes": false
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b6fc8dc6-b427-4d18-b857-bf1fb4cefeed"
+      }
     }
   }
 }
