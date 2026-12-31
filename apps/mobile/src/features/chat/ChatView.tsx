@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { Animated, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Animated, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Plus, Send, Sparkles } from "lucide-react-native";
@@ -89,7 +89,9 @@ export default function ChatView() {
   const canSend = input.trim().length > 0 && !sending;
 
   return (
-    <KeyboardAvoidingView className="flex-1 bg-surface" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    // Android도 padding이다. 화면이 시스템 영역까지 그려지는(edge-to-edge) Android 15+에서는 창이 키보드만큼 줄지 않아
+    // behavior를 비우면 키보드가 입력창을 덮는다.
+    <KeyboardAvoidingView className="flex-1 bg-surface" behavior="padding">
       <View className="bg-white" style={{ paddingTop: insets.top, borderBottomWidth: 1, borderBottomColor: "rgba(0,0,0,0.06)" }}>
         <View className="w-full max-w-[640px] self-center px-2 h-14 flex-row items-center">
           <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="뒤로가기" className="h-11 w-11 items-center justify-center">
