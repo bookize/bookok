@@ -8,7 +8,7 @@ import { useToast } from "@/shared/ui";
 
 /**
  * 로그인 모달. 설정 파일이 있는 빌드에서는 Firebase로 실제 로그인하고, 없으면 목업이 대신한다.
- * 쓸 수 있는 방식은 빌드마다 다르다: Google(공통), Apple(iOS), 이메일(개발 빌드 전용 테스트 계정).
+ * 쓸 수 있는 방식은 빌드마다 다르다: Google(공통), 카카오(네이티브 앱 키가 들어간 빌드), Apple(iOS), 이메일(개발 빌드 전용 테스트 계정).
  */
 export default function LoginModal() {
   const router = useRouter();
@@ -84,6 +84,23 @@ export default function LoginModal() {
                 </Svg>
               </View>
               <Text className="flex-1 text-center text-[#1e2939] font-bold text-[15px]">{busy === "google" ? "로그인 중..." : "구글 계정으로 계속하기"}</Text>
+            </Pressable>
+          ) : null}
+
+          {methods.includes("kakao") ? (
+            <Pressable
+              onPress={() => run("kakao")}
+              disabled={busy !== null}
+              accessibilityRole="button"
+              accessibilityLabel="카카오 계정으로 계속하기"
+              className={`flex-row items-center w-full bg-[#FEE500] rounded-xl p-3 min-h-12 shadow-sm active:opacity-90 ${busy ? "opacity-60" : ""}`}
+            >
+              <View className="absolute left-4">
+                <Svg width={20} height={20} viewBox="0 0 24 24">
+                  <Path d="M12 3c-4.97 0-9 3.185-9 7.115 0 2.557 1.707 4.8 4.27 6.054-.188.702-.682 2.545-.78 2.94-.122.49.178.483.376.352.155-.102 2.469-1.68 3.473-2.364.534.078 1.087.118 1.661.118 4.97 0 9-3.185 9-7.115S16.97 3 12 3z" fill="#000000" />
+                </Svg>
+              </View>
+              <Text className="flex-1 text-center text-[#191919] font-bold text-[15px]">{busy === "kakao" ? "로그인 중..." : "카카오 계정으로 계속하기"}</Text>
             </Pressable>
           ) : null}
 
