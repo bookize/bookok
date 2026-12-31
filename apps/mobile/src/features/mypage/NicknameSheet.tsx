@@ -9,18 +9,20 @@ import { NICKNAME_MAX, checkNickname, nicknameLength } from "./nickname";
 export interface NicknameSheetProps {
   open: boolean;
   onClose: () => void;
-  /** 지금 보이는 이름. 입력칸에 미리 채운다 */
+  /** 지금 보이는 이름(닉네임이 없으면 로그인 계정의 표시 이름). 입력칸에 미리 채운다 */
   initial: string;
+  /** 서버에 저장된 닉네임. 설정한 적이 없으면 null. 바뀐 게 있는지는 이 값과 비교한다(표시 이름과 비교하면 안 된다) */
+  saved: string | null;
 }
 
 /** 닉네임 변경 시트(MY 프로필). 서버 규칙(앞뒤 공백을 뺀 1~20자)대로 검사하고 `PATCH /api/v1/me`로 저장한다. */
-export default function NicknameSheet({ open, onClose, initial }: NicknameSheetProps) {
+export default function NicknameSheet({ open, onClose, initial, saved }: NicknameSheetProps) {
   // 저장 중인지는 시트가 쥔다. 폼이 쥐면 배경 터치·Android 뒤로 가기로 시트가 닫혀 폼이 사라진 뒤, 끝난 저장이 다시 연 새 폼을 닫아 버린다.
   const [busy, setBusy] = useState(false);
   // 닫히면 폼을 언마운트해 열 때마다 현재 이름으로 다시 채운다.
   return (
     <BottomSheet open={open} onClose={() => !busy && onClose()} label="닉네임 변경">
-      {open ? <NicknameForm initial={initial} busy={busy} onBusyChange={setBusy} onClose={onClose} /> : null}
+      {open ? <NicknameForm initial={initial} saved={saved} busy={busy} onBusyChange={setBusy} onClose={onClose} /> : null}
     </BottomSheet>
   );
 }
@@ -30,7 +32,7 @@ interface NicknameFormProps extends Omit<NicknameSheetProps, "open"> {
   onBusyChange: (busy: boolean) => void;
 }
 
-function NicknameForm({ initial, busy, onBusyChange: setBusy, onClose }: NicknameFormProps) {
+function NicknameForm({ initial, saved, busy, onBusyChange: setBusy, onClose }: NicknameFormProps) {
   const toast = useToast();
   const [text, setText] = useState(() => Array.from(initial).slice(0, NICKNAME_MAX).join(""));
   const [error, setError] = useState<string | null>(null);
@@ -45,8 +47,10 @@ function NicknameForm({ initial, busy, onBusyChange: setBusy, onClose }: Nicknam
       setError(check.message);
       return;
     }
-    if (check.value === initial) {
-      onClose(); // 바뀐 게 없으면 서버에 보내지 않는다
+    // 서버에 저장된 닉네임과 같으면 보내지 않는다. 닉네임이 없는 회원이 표시 이름(로그인 계정 이름) 그대로 저장하는 것은
+    // "닉네임을 그 이름으로 정한다"는 뜻이라 보내야 한다(홈 인사가 성만이 아니라 전체 이름을 쓰게 된다).
+    if (saved !== null && check.value === saved) {
+      onClose();
       return;
     }
     guard.current = true;

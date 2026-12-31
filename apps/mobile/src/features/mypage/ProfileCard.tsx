@@ -57,7 +57,7 @@ export default function ProfileCard({ user }: { user: Pick<AuthUser, "displayNam
           </Pressable>
         ) : null}
       </View>
-      {canEditNickname ? <NicknameSheet open={nickOpen} onClose={() => setNickOpen(false)} initial={name} /> : null}
+      {canEditNickname ? <NicknameSheet open={nickOpen} onClose={() => setNickOpen(false)} initial={name} saved={nickname} /> : null}
 
       <View className="mt-4 flex-row rounded-2xl bg-gray-50 py-3">
         <View className="flex-1 items-center" accessible accessibilityLabel={`읽은 책 ${stats ? `${stats.totalCount}권` : statsError ? "불러오지 못했어요" : "불러오는 중"}`}>
