@@ -28,6 +28,16 @@
    ```
 3. **Apple**: Apple Developer에서 App ID `com.bookok.reader`에 *Sign in with Apple*을 켠다. App Store Connect에 앱 레코드가 있어야 하며 그 앱 ID가 `eas.json`의 `submit.production.ios.ascAppId`다. 서명 인증서·프로비저닝은 첫 빌드 때 `eas build`가 Apple 계정으로 로그인해 만든다(`npx eas-cli credentials`로 확인).
 4. **Google**: Play 앱 서명 키와 업로드 키의 SHA-1을 Firebase 콘솔의 Android 앱(`com.bookok.reader`)에 등록해야 스토어에서 받은 앱에서 Google 로그인이 된다. Android 제출(`eas submit -p android`)은 Play 서비스 계정 키가 필요해 아직 설정하지 않았다 — 첫 업로드는 Play Console에서 직접 올린다.
+5. **카카오**: 북콕 키즈·웹과 **같은 카카오 앱**을 쓴다. Firebase `oidc.kakao`가 네이티브 앱 키 하나만 받고, 앱이 다르면 같은 사람의 카카오 회원번호가 달라진다(bookok-api `docs/design.md` "인증"). 이 앱의 `com.bookok.reader`를 그 카카오 앱에 추가로 등록한다.
+   - 카카오 개발자 콘솔의 **플랫폼**에 Android 패키지 `com.bookok.reader`와 키 해시(개발용 디버그 키, EAS 업로드 키, Play 앱 서명 키), iOS 번들 ID `com.bookok.reader`를 등록한다. 등록하지 않으면 카카오 로그인 창에서 오류가 난다.
+   - **OpenID Connect**를 켠다(북콕 키즈가 이미 쓰고 있다). 꺼져 있으면 로그인은 되어도 ID 토큰이 없어 앱이 "카카오 ID 토큰을 받지 못했어요"라고 한다.
+   - 네이티브 앱 키를 EAS 환경변수로 등록한다. 앱에 들어가는 값이라 비밀은 아니지만 저장소에는 두지 않는다.
+
+     ```bash
+     npx eas-cli env:set --environment production --environment preview --environment development \
+       --name EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY --value <네이티브 앱 키> --visibility plaintext
+     ```
+   - 로컬 개발 빌드는 같은 이름의 환경변수를 셸에 두고 `npx expo run:*`을 실행한다. 없으면 카카오 방식이 꺼진 채 빌드되고 로그인 화면에 카카오 버튼이 나오지 않는다.
 
 ## 빌드와 제출
 
@@ -41,13 +51,15 @@ npx eas-cli build --platform android --profile preview
 npx eas-cli build --platform android --profile production
 ```
 
-`preview`·`production` 빌드는 **설정이 빠지면 빌드가 멈춘다**(`app.config.js`). Firebase 설정 파일을 읽지 못하거나 `EXPO_PUBLIC_BOOKOK_API_URL`이 없으면 "로그인이 안 되는 앱·샘플 데이터만 보이는 앱"이 배포되는 일을 막으려는 것이다. 이 오류가 나면 위 2번의 환경변수가 그 프로필의 환경에 등록됐는지 본다.
+`preview`·`production` 빌드는 **설정이 빠지면 빌드가 멈춘다**(`app.config.js`). Firebase 설정 파일을 읽지 못하거나 `EXPO_PUBLIC_BOOKOK_API_URL`·`EXPO_PUBLIC_KAKAO_NATIVE_APP_KEY`가 없으면 "로그인이 안 되는 앱·샘플 데이터만 보이는 앱·카카오 로그인이 빠진 앱"이 배포되는 일을 막으려는 것이다. 이 오류가 나면 위 2번(Firebase)·5번(카카오)의 환경변수가 그 프로필의 환경에 등록됐는지 본다.
 
 ## 릴리스 전 확인 (QA 체크리스트)
 
 - [ ] 릴리스 빌드에서 로그인 모달에 **개발용 이메일 입력칸이 없고** 화면 아래 **경고 배너(LogBox)가 없다**(`__DEV__` 전용)
 - [ ] Android 실기기에서 Google 로그인 (Play 앱 서명 키 반영 뒤)
 - [ ] iOS 실기기·TestFlight에서 Apple 로그인과 Google 로그인
+- [ ] Android·iOS 실기기에서 카카오 로그인(카카오톡이 설치된 기기와 없는 기기 둘 다), 로그아웃 뒤 다시 로그인했을 때 계정 선택이 되는지
+- [ ] 카카오 회원의 계정 삭제: 카카오로 다시 확인한 뒤 탈퇴되고, 이후 같은 계정으로 로그인하면 복구 안내가 뜨는지
 - [ ] 계정 삭제(MY → 계정 삭제): Apple 회원은 Apple 재인증 후 탈퇴되는지, 이후 같은 계정으로 로그인하면 복구 안내가 뜨는지(#32)
 - [ ] 첫 로그인에서 약관 동의 화면이 뜨고, 동의 후 다시 뜨지 않는지(#33)
 - [ ] 서재 30건 이상에서 "더 보기" 페이징, 연·월·분야 필터, 3권 이상 통계 차트, 서평 저장, 429(호출 제한) 안내
