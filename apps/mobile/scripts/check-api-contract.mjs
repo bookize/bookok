@@ -108,6 +108,12 @@ for (const call of findRequestCalls(source)) {
     problems.push(`bookok.ts:${line} 경로가 문자열이 아니에요(분기·변수 금지): ${first.slice(0, 50)}`);
     continue;
   }
+  // 경로 문자열 뒤에는 `,`(옵션)나 인자의 끝만 올 수 있다. `${P}/a` + "/b"처럼 이어 붙이면 런타임 경로가 달라서 검사할 수 없다.
+  const rest = first.slice(literal.length).trimStart();
+  if (rest !== "" && !rest.startsWith(",")) {
+    problems.push(`bookok.ts:${line} 경로 문자열 뒤에 다른 표현식이 이어져요(연결·계산 금지): ${rest.slice(0, 40)}`);
+    continue;
+  }
   const method = (argText.match(/method:\s*"(\w+)"/)?.[1] ?? "GET").toUpperCase();
   const path = normalize(literal);
   checked++;
