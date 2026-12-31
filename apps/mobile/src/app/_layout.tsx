@@ -34,12 +34,13 @@ export default function RootLayout() {
             <StatusBar style="dark" />
             <SplashGate />
             <RestoreAccountGate />
-            <ConsentGate />
             <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: "#FDFDFD" } }}>
               <Stack.Screen name="splash" options={{ animation: "fade", gestureEnabled: false }} />
               <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
               <Stack.Screen name="login" options={{ presentation: "transparentModal", animation: "fade", contentStyle: { backgroundColor: "transparent" } }} />
             </Stack>
+            {/* 동의 이력을 확인하는 동안 앱을 덮는 투명 막이 화면 위에 오도록 Stack 뒤에 둔다 */}
+            <ConsentGate />
           </ToastProvider>
         </AuthProvider>
       </MockStoreProvider>

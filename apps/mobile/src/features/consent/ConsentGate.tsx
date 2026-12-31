@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AppState, Modal, Pressable, ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, AppState, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, ChevronLeft, ChevronRight } from "lucide-react-native";
@@ -18,6 +18,32 @@ const VERSION = consentVersionFromDate(LEGAL_EFFECTIVE_DATE);
  * 새 모달 표시를 거부해서(RN이 다시 시도하지 않는다) 동의 화면이 조용히 사라질 수 있다.
  */
 const PRESENT_DELAY_MS = 450;
+
+/** 동의 이력을 확인하는 중에 보여 주는 로딩 표시를 늦추는 시간. 빨리 끝나면 깜박이지 않게 한다. */
+const SPINNER_DELAY_MS = 700;
+
+/**
+ * 로그인한 회원의 동의 이력을 처음 확인하는 동안 앱 조작을 막는 투명한 덮개. 확인이 끝나기 전에는 동의가 필요한 회원인지 알 수 없어서,
+ * 그 사이에 기록·닉네임 저장 같은 로그인 후 기능을 쓸 수 있는 틈을 없앤다. 네이티브 Modal이 아니라 일반 뷰라서 iOS의 모달 표시
+ * 충돌을 늘리지 않는다. 확인이 실패하면(네트워크 오류 등) 덮개를 걷고 다음 접속·포그라운드에 다시 확인한다.
+ */
+function CheckingOverlay() {
+  const [spinner, setSpinner] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSpinner(true), SPINNER_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <View
+      accessibilityViewIsModal
+      accessibilityLabel="계정 확인 중"
+      className="items-center justify-center"
+      style={[StyleSheet.absoluteFill, { zIndex: 1000, elevation: 1000, backgroundColor: spinner ? "rgba(255,255,255,0.6)" : "transparent" }]}
+    >
+      {spinner ? <ActivityIndicator size="large" color={COLORS.cta} /> : null}
+    </View>
+  );
+}
 
 const LABELS: Record<RequiredConsent, string> = {
   terms: "이용약관에 동의합니다",
@@ -56,6 +82,8 @@ export default function ConsentGate() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [recheck, setRecheck] = useState(0);
+  /** 처음 확인(성공이든 실패든)을 마친 회원. 이 값이 현재 회원과 다르면 아직 확인 중이다. */
+  const [checkedUid, setCheckedUid] = useState<string | null>(null);
   const [presentKey, setPresentKey] = useState(0);
   const [settled, setSettled] = useState(false);
   const guard = useRef(false);
@@ -93,15 +121,18 @@ export default function ConsentGate() {
         setPending(missing.length > 0 ? { uid, missing } : null);
         // 동의 화면이 필요한데 화면에 나타난 적이 없으면(iOS가 표시를 거부했을 때) 다시 띄운다.
         if (missing.length > 0 && !presented.current) setPresentKey((k) => k + 1);
+        setCheckedUid(uid);
       })
       .catch(() => {
         // 확인하지 못했다. 다른 화면이 각자 오류를 보여 주고, 다음 접속·포그라운드에 다시 확인한다.
+        if (alive) setCheckedUid(uid);
       });
     return () => {
       alive = false;
     };
   }, [uid, accountVersion, recheck]);
 
+  const checking = !!uid && checkedUid !== uid;
   const open = !!uid && pending?.uid === uid;
   // 로그인 모달이 열려 있는 동안에는 기다렸다가, 닫힌 뒤 잠깐 안정화하고 띄운다
   const wanted = open && pathname !== "/login";
@@ -158,7 +189,7 @@ export default function ConsentGate() {
     }
   };
 
-  return (
+  const modal = (
     <Modal
       key={presentKey}
       visible={visible}
@@ -265,6 +296,13 @@ export default function ConsentGate() {
         )}
       </View>
     </Modal>
+  );
+
+  return (
+    <>
+      {checking ? <CheckingOverlay /> : null}
+      {modal}
+    </>
   );
 }
 
