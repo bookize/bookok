@@ -68,13 +68,35 @@ function normalize(literal) {
   return out.split("?")[0];
 }
 
+/**
+ * `request`가 호출(`request(`) 또는 제네릭 호출(`request<…>(`)로 쓰인 자리를 모두 찾는다. 제네릭 인자 안에 `<`·`>`가 또 있어도
+ * (`request<{ items: Array<X> }>(…)`) 짝을 맞춰 건너뛴다. 해석하지 못한 자리는 `open: null`로 돌려줘 조용히 빠뜨리지 않고 알린다.
+ */
+function findRequestCalls(text) {
+  const calls = [];
+  for (const m of text.matchAll(/\brequest\s*(?=[<(])/g)) {
+    let i = m.index + m[0].length;
+    if (text[i] === "<") {
+      let depth = 0;
+      for (; i < text.length; i++) {
+        const c = text[i];
+        if (c === "<") depth++;
+        else if (c === ">" && text[i - 1] !== "=" && --depth === 0) break; // `=>`의 `>`는 닫는 괄호가 아니다
+      }
+      i++;
+      while (/\s/.test(text[i] ?? "")) i++;
+    }
+    calls.push({ index: m.index, open: text[i] === "(" ? i : null });
+  }
+  return calls;
+}
+
 const problems = [];
 if (prefix !== "/api/v1") problems.push(`bookok.ts의 경로 접두사 \`const P\`가 "/api/v1"이 아니에요: ${prefix === undefined ? "(선언을 찾지 못함)" : `"${prefix}"`}`);
 let checked = 0;
-for (const m of source.matchAll(/\brequest(?:<[^>]*>)?\(/g)) {
-  const open = m.index + m[0].length - 1;
-  const argText = callArgs(source, open);
-  const line = source.slice(0, m.index).split("\n").length;
+for (const call of findRequestCalls(source)) {
+  const argText = call.open === null ? null : callArgs(source, call.open);
+  const line = source.slice(0, call.index).split("\n").length;
   if (argText === null) {
     problems.push(`bookok.ts:${line} request() 인자를 해석하지 못했어요`);
     continue;
