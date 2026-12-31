@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { ApiError, describeError } from "@/shared/api";
 import { updateMe } from "@/shared/api/bookok";
-import { notifyAccountChanged } from "@/shared/auth";
+import { notifyAccountChanged, publishMyNickname, useAuth } from "@/shared/auth";
 import { BottomSheet, useToast } from "@/shared/ui";
 import { NICKNAME_MAX, checkNickname, nicknameLength } from "./nickname";
 
@@ -34,6 +34,7 @@ interface NicknameFormProps extends Omit<NicknameSheetProps, "open"> {
 
 function NicknameForm({ initial, saved, busy, onBusyChange: setBusy, onClose }: NicknameFormProps) {
   const toast = useToast();
+  const { user } = useAuth();
   const [text, setText] = useState(() => Array.from(initial).slice(0, NICKNAME_MAX).join(""));
   const [error, setError] = useState<string | null>(null);
   const guard = useRef(false);
@@ -57,8 +58,10 @@ function NicknameForm({ initial, saved, busy, onBusyChange: setBusy, onClose }: 
     setBusy(true);
     setError(null);
     try {
-      await updateMe({ nickname: check.value });
-      notifyAccountChanged(); // 프로필 카드·홈 인사가 새 닉네임을 다시 받는다
+      const me = await updateMe({ nickname: check.value });
+      // 서버가 확인해 준 값을 화면에 바로 반영하고(이어지는 조회가 실패해도 옛 닉네임에 머물지 않게), 서버에서 다시 받게도 한다
+      if (user) publishMyNickname(user.uid, me.nickname ?? check.value);
+      notifyAccountChanged();
       toast.success("닉네임을 바꿨어요.");
       onClose();
     } catch (e) {
