@@ -100,10 +100,21 @@ export default function ConsentGate() {
     }
   };
 
-  const decline = () => {
+  const decline = async () => {
     if (guard.current) return;
-    setPending(null);
-    void signOut().catch(() => undefined);
+    guard.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await signOut();
+      setPending(null);
+    } catch {
+      // 로그아웃하지 못했다(예: iOS 키체인 오류). 화면을 닫으면 동의하지 않은 채 로그인 상태로 앱을 쓰게 되므로 열어 두고 알린다.
+      setError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      guard.current = false;
+      setBusy(false);
+    }
   };
 
   return (
