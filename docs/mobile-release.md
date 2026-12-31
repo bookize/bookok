@@ -6,7 +6,7 @@
 
 | 프로필 | 용도 | 배포 | 비고 |
 |---|---|---|---|
-| `development` | 개발 클라이언트 | 내부 | Android는 APK. Metro에 붙어 개발·디버깅 |
+| `development` | 디버그 빌드(Metro에 붙어 개발·디버깅) | 내부 | Android는 디버그 APK, iOS는 시뮬레이터용. **`expo-dev-client`는 쓰지 않는다**(패키지가 없고, 지금 팀이 쓰는 `expo run:*` 디버그 빌드와 같다). 실기기에서 Metro에 붙는 개발 클라이언트가 필요해지면 `npx expo install expo-dev-client`와 `developmentClient: true`를 함께 도입한다 |
 | `preview` | 출시 전 내부 확인(릴리스 모드) | 내부 | Android는 APK(링크로 바로 설치). iOS는 등록된 기기에만 설치된다 |
 | `production` | 스토어 제출용 | 스토어 | 빌드 번호 자동 증가 |
 
