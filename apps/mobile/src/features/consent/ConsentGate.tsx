@@ -93,6 +93,11 @@ export default function ConsentGate() {
   const lastKey = useRef("");
   /** 동의 화면이 실제로 화면에 나타났는지(Modal `onShow`). 나타나지 않았으면 포그라운드에서 다시 띄운다. */
   const presented = useRef(false);
+  /**
+   * 동의를 제출할 때 올리는 세대 번호. 제출 전에 시작한 조회(포그라운드 재확인 등)의 응답에는 방금 낸 동의가 빠져 있어서, 늦게 도착해 `pending`을
+   * 되살리지 못하게 응답을 버린다.
+   */
+  const epoch = useRef(0);
   const pathname = usePathname();
 
   // 앱이 포그라운드로 돌아올 때 다시 확인한다. 표시가 누락됐거나 백그라운드 사이에 약관 버전이 바뀐 경우를 바로잡는다.
@@ -106,9 +111,10 @@ export default function ConsentGate() {
   useEffect(() => {
     if (!uid) return;
     let alive = true;
+    const startedIn = epoch.current;
     getConsents()
       .then((list) => {
-        if (!alive) return;
+        if (!alive || startedIn !== epoch.current) return;
         const missing = missingConsents(list, VERSION);
         const key = `${uid}|${missing.join(",")}`;
         if (key !== lastKey.current) {
@@ -157,12 +163,14 @@ export default function ConsentGate() {
     guard.current = true;
     setBusy(true);
     setError(null);
+    epoch.current += 1; // 제출 전에 시작한 조회의 응답은 더 이상 쓰지 않는다
     try {
       for (const type of pending.missing) {
         if (saved.current.has(type)) continue;
         await postConsent({ consentType: type, version: VERSION, app: CONSENT_APP });
         saved.current.add(type);
       }
+      epoch.current += 1; // 제출하는 사이에 시작한 조회도 버린다(그 응답에는 방금 낸 동의가 일부 빠져 있을 수 있다)
       setPending(null);
     } catch (e) {
       setError(describeError(e));
