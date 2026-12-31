@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { SearchX } from "lucide-react-native";
 import { AppHeader, EmptyState, Screen, Skeleton } from "@/shared/ui";
 import { type MockBook } from "@/shared/mock";
-import { catalog, describeError, type SearchPage } from "@/shared/api";
+import { catalog, describeError } from "@/shared/api";
 import BookList from "@/features/books/BookList";
 import Yes24Attribution from "@/features/books/Yes24Attribution";
 
@@ -48,9 +48,8 @@ export default function SearchScreen() {
   useEffect(() => {
     if (!q) return;
     let alive = true;
-    // 목업: '오류' 검색어는 오류 상태를 보여준다.
-    const request = q === "오류" ? new Promise<SearchPage>((_, reject) => setTimeout(() => reject(new Error("mock")), 300)) : catalog.searchBooks(q);
-    request
+    catalog
+      .searchBooks(q)
       .then((res) => alive && (setShown(PAGE_SIZE), setMoreError(null), setResult({ key, books: res.books, total: res.total, page: res.page, failed: false })))
       .catch(() => alive && (setShown(PAGE_SIZE), setMoreError(null), setResult({ key, books: [], total: 0, page: 1, failed: true })));
     return () => {
