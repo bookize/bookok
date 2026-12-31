@@ -12,6 +12,7 @@ import {
   AppleAuthProvider,
   EmailAuthProvider,
   GoogleAuthProvider,
+  OAuthProvider,
   getAuth,
   getIdToken,
   onAuthStateChanged,
@@ -20,7 +21,7 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
 } from "@react-native-firebase/auth";
-import { GOOGLE_WEB_CLIENT_ID } from "./config";
+import { GOOGLE_WEB_CLIENT_ID, KAKAO_NATIVE_APP_KEY, KAKAO_READY } from "./config";
 import { AuthCancelledError, type AuthBackend, type AuthUser, type EmailCredentials, type ReauthResult, type SignInMethod } from "./types";
 
 type FirebaseUser = NonNullable<ReturnType<typeof getAuth>["currentUser"]>;
@@ -29,6 +30,7 @@ function methodOf(user: FirebaseUser): SignInMethod {
   const id = user.providerData[0]?.providerId;
   if (id === "google.com") return "google";
   if (id === "apple.com") return "apple";
+  if (id === "oidc.kakao") return "kakao";
   return "email";
 }
 
@@ -85,8 +87,53 @@ async function requestAppleCredential(scopes: boolean): Promise<{ credential: Fi
   return { credential: AppleAuthProvider.credential(apple.identityToken, rawNonce), authorizationCode: apple.authorizationCode };
 }
 
+let kakaoInitialized = false;
+async function ensureKakaoInitialized(): Promise<void> {
+  if (kakaoInitialized) return;
+  // 카카오 모듈은 이 기능을 켠 빌드에만 들어 있어서 쓸 때 불러온다. 없는 빌드에서 앱이 시작하자마자 죽지 않게 한다.
+  const { initializeKakaoSDK } = await import("@react-native-kakao/core");
+  await initializeKakaoSDK(KAKAO_NATIVE_APP_KEY);
+  kakaoInitialized = true;
+}
+
+/**
+ * 카카오 로그인 창을 띄워 Firebase 자격 증명을 만든다. 로그인과 재인증이 함께 쓴다.
+ * 카카오가 준 OpenID Connect ID 토큰을 Firebase의 `oidc.kakao` 제공업체로 보낸다(북콕 키즈와 같은 방식).
+ * 카카오 개발자 콘솔에서 OpenID Connect를 켜 둬야 ID 토큰이 온다.
+ */
+async function requestKakaoCredential(): Promise<FirebaseCredential> {
+  await ensureKakaoInitialized();
+  const { login } = await import("@react-native-kakao/user");
+  let idToken: string | undefined;
+  try {
+    idToken = (await login()).idToken;
+  } catch (err) {
+    // 사용자가 로그인 창을 닫으면 SDK가 취소 오류를 던진다(오류 문구에 cancel이 들어 있다).
+    const { code, message } = err as { code?: unknown; message?: unknown };
+    if (/cancel/i.test(`${String(code ?? "")} ${String(message ?? "")}`)) throw new AuthCancelledError();
+    throw err;
+  }
+  if (!idToken) throw new Error("카카오 ID 토큰을 받지 못했어요.");
+  return new OAuthProvider("oidc.kakao").credential({ idToken });
+}
+
+/** 카카오 SDK에 남은 토큰을 지운다. 카카오로 로그인한 적이 없거나 실패해도 로그아웃은 막지 않는다. */
+async function clearKakaoSession(): Promise<void> {
+  try {
+    await ensureKakaoInitialized();
+    const { logout } = await import("@react-native-kakao/user");
+    await logout();
+  } catch {
+    /* 무시 */
+  }
+}
+
 async function signInWithGoogle(): Promise<void> {
   await signInWithCredential(getAuth(), await requestGoogleCredential());
+}
+
+async function signInWithKakao(): Promise<void> {
+  await signInWithCredential(getAuth(), await requestKakaoCredential());
 }
 
 async function signInWithApple(): Promise<void> {
@@ -116,6 +163,8 @@ async function reauthenticate(options?: { password?: string }): Promise<ReauthRe
     appleAuthorizationCode = apple.authorizationCode;
   } else if (providers.includes("google.com")) {
     await reauthenticateWithCredential(user, await requestGoogleCredential());
+  } else if (providers.includes("oidc.kakao")) {
+    await reauthenticateWithCredential(user, await requestKakaoCredential());
   } else if (providers.includes("password") && user.email) {
     if (!options?.password) throw reauthError("auth/missing-password");
     await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, options.password));
@@ -134,6 +183,8 @@ async function signInWithEmail({ email, password }: EmailCredentials): Promise<v
 
 export function createFirebaseBackend(): AuthBackend {
   const methods: SignInMethod[] = ["google"];
+  // 카카오는 네이티브 앱 키가 들어간 빌드에서만 나타난다(app.config.js). 스토어 빌드는 키가 없으면 만들어지지 않는다.
+  if (KAKAO_READY) methods.push("kakao");
   if (Platform.OS === "ios") methods.push("apple");
   // 개발 전용: 테스트 계정(이메일·비밀번호)으로 실제 토큰을 받아 서버 흐름을 확인한다. 릴리스 빌드에는 나타나지 않는다.
   if (__DEV__) methods.push("email");
@@ -146,11 +197,14 @@ export function createFirebaseBackend(): AuthBackend {
     async signIn(method, credentials) {
       if (method === "google") return signInWithGoogle();
       if (method === "apple") return signInWithApple();
+      if (method === "kakao") return signInWithKakao();
       if (!credentials) throw new Error("이메일과 비밀번호가 필요해요.");
       return signInWithEmail(credentials);
     },
     async signOut() {
+      const wasKakao = getAuth().currentUser?.providerData.some((p) => p.providerId === "oidc.kakao") ?? false;
       await firebaseSignOut(getAuth());
+      if (wasKakao) await clearKakaoSession();
       // Google 계정 선택 상태도 비운다. 로그인한 적 없으면 실패할 수 있어 무시한다.
       await GoogleSignin.signOut().catch(() => undefined);
     },
