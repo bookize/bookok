@@ -46,9 +46,12 @@ function callArgs(text, start) {
   return null;
 }
 
-/** 경로 템플릿을 비교용으로 바꾼다: `${P}` → /api/v1, 그 밖의 `${...}` → {}, 쿼리 문자열 제거 */
+/** 소스가 `${P}`로 쓰는 경로 접두사. 가정하지 않고 `const P = "…"` 선언에서 읽어 검사한다. */
+const prefix = source.match(/^const P\s*=\s*"([^"]*)"\s*;?\s*$/m)?.[1];
+
+/** 경로 템플릿을 비교용으로 바꾼다: `${P}` → 소스의 P 값, 그 밖의 `${...}` → {}, 쿼리 문자열 제거 */
 function normalize(literal) {
-  let p = literal.slice(1, -1).replaceAll("${P}", "/api/v1");
+  let p = literal.slice(1, -1).replaceAll("${P}", prefix ?? "");
   let out = "";
   for (let i = 0; i < p.length; i++) {
     if (p[i] === "$" && p[i + 1] === "{") {
@@ -66,6 +69,7 @@ function normalize(literal) {
 }
 
 const problems = [];
+if (prefix !== "/api/v1") problems.push(`bookok.ts의 경로 접두사 \`const P\`가 "/api/v1"이 아니에요: ${prefix === undefined ? "(선언을 찾지 못함)" : `"${prefix}"`}`);
 let checked = 0;
 for (const m of source.matchAll(/\brequest(?:<[^>]*>)?\(/g)) {
   const open = m.index + m[0].length - 1;
