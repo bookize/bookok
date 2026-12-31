@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { ChevronLeft, Plus, Send, Sparkles } from "lucide-react-native";
 import { bookokApi, describeError, LIBRARIAN_API_LIVE } from "@/shared/api";
+import { BookCard } from "@/shared/ui";
+import { toChatBook } from "./books";
 import { MAX_LENGTH, SUGGESTIONS, replyTo, type ChatMessage } from "./mock";
 
 function Dot({ delay }: { delay: number }) {
@@ -61,7 +63,12 @@ export default function ChatView() {
         .sendLibrarianMessage({ message: text, history })
         .then((res) => {
           if (mine !== epoch.current) return;
-          setMessages((prev) => [...prev, { id: nextId.current++, role: "assistant", content: res.content }]);
+          // 옛 서버는 books를 보내지 않는다(글만 보인다). 있으면 답 아래에 책 카드로 보인다.
+          const books = (res.books ?? []).map(toChatBook);
+          setMessages((prev) => [
+            ...prev,
+            { id: nextId.current++, role: "assistant", content: res.content, books: books.length > 0 ? books : undefined },
+          ]);
         })
         .catch((err) => {
           if (mine !== epoch.current) return;
@@ -137,7 +144,7 @@ export default function ChatView() {
         ) : null}
 
         {messages.map((m) => (
-          <View key={m.id} className={`flex-row ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+          <View key={m.id} className={m.role === "user" ? "items-end" : "items-start"}>
             <View
               className={`max-w-[80%] px-3.5 py-3 rounded-2xl ${
                 m.role === "user" ? "bg-cta rounded-br-sm" : "bg-white rounded-bl-sm border border-gray-100"
@@ -147,6 +154,21 @@ export default function ChatView() {
                 {m.content}
               </Text>
             </View>
+            {/* 사서가 추천한 책. 누르면 책 상세로 간다(홈 선반과 같은 카드) */}
+            {m.books && m.books.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                keyboardShouldPersistTaps="handled"
+                className="mt-2 self-stretch"
+                contentContainerClassName="gap-3 pr-2"
+                accessibilityLabel="사서가 추천한 책"
+              >
+                {m.books.map((b) => (
+                  <BookCard key={b.isbn13} book={b} variant="shelf" />
+                ))}
+              </ScrollView>
+            ) : null}
           </View>
         ))}
 

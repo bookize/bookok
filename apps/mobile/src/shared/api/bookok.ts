@@ -341,10 +341,29 @@ export interface ApiLibrarianMessage {
   content: string;
 }
 
-/** POST /api/v1/librarian/messages — 하루 30회(KST 자정 초기화). 응답은 `{ content }`. */
+/** AI 사서가 답과 함께 추천한 책. 예스24에서 찾은 성인 도서 중 AI가 고른 책만 온다(bookok-api #129). */
+export interface ApiLibrarianBook {
+  isbn13: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  coverUrl: string | null;
+  /** 5점 만점 0.5 단위. 평점이 없으면 null */
+  displayRating: number | null;
+  ratingSource: "yes24" | null;
+  buyUrl: string | null;
+}
+
+export interface ApiLibrarianReply {
+  content: string;
+  /** 최대 3권. 책이 필요 없는 말이거나 못 찾으면 빈 목록. 이 필드가 생기기 전의 서버는 보내지 않는다 */
+  books?: ApiLibrarianBook[];
+}
+
+/** POST /api/v1/librarian/messages — 하루 30회(KST 자정 초기화). 응답은 `{ content, books }`. */
 export function sendLibrarianMessage(body: {
   message: string;
   history: ApiLibrarianMessage[];
-}): Promise<{ content: string }> {
+}): Promise<ApiLibrarianReply> {
   return request("/api/v1/librarian/messages", { method: "POST", auth: true, body, timeoutMs: 45_000 });
 }

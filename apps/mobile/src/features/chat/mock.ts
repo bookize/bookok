@@ -1,8 +1,12 @@
+import type { MockBook } from "@/shared/mock";
+
 /** AI 사서 데모 응답기. 고정 문구만 돌려주며 입력은 저장·로깅하지 않는다. */
 export interface ChatMessage {
   id: number;
   role: "user" | "assistant";
   content: string;
+  /** 사서가 답과 함께 추천한 책(최대 3권). 답 아래에 카드로 보인다 */
+  books?: MockBook[];
 }
 
 export const MAX_LENGTH = 500;
