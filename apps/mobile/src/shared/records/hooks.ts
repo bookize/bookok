@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ApiError, LIVE_API } from "../api";
 import { useAuth } from "../auth";
+import { shareInFlight } from "../lib/singleFlight";
 import { notifyRecordsChanged, useRecordsVersion } from "./changes";
 import { liveSource } from "./live";
 import { mockSource } from "./mock";
@@ -155,8 +156,9 @@ export function useStats(query: StatsQuery): UseStats {
   useEffect(() => {
     if (!scope) return;
     let alive = true;
-    source
-      .stats({ period, year, month })
+    // 같은 통계를 여러 곳(MY의 프로필 카드·내 서재, 독서 분석의 리포트·서재)이 한꺼번에 묻는다. 기록 버전을 키에 넣어
+    // 저장하기 전에 시작한 요청은 저장 뒤의 조회가 이어받지 않게 한다.
+    shareInFlight(`stats|${key}|${version}`, () => source.stats({ period, year, month }))
       .then((stats) => alive && setState({ key, stats, error: null }))
       .catch((error) => alive && setState((prev) => ({ key, stats: prev?.key === key ? prev.stats : null, error })));
     return () => {

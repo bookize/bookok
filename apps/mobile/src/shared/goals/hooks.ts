@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { ApiError, LIVE_API } from "../api";
 import { deleteReadingGoal, getReadingGoals, setReadingGoal } from "../api/bookok";
 import { useAuth } from "../auth";
+import { shareInFlight } from "../lib/singleFlight";
 import { storeBridge } from "../mock/store";
 import { useRecordsVersion } from "../records/changes";
 
@@ -111,8 +112,9 @@ export function useReadingGoal(year: number): UseReadingGoal {
   useEffect(() => {
     if (!scope) return;
     let alive = true;
-    source
-      .get(year)
+    // 같은 해의 목표를 MY의 프로필 카드·내 서재 묶음과 독서 분석의 목표 카드가 한꺼번에 묻는다. 기록·목표 버전을 키에 넣어
+    // 저장하기 전에 시작한 요청은 저장 뒤의 조회가 이어받지 않게 한다.
+    shareInFlight(`goal|${key}|${recordsVersion}|${version}`, () => source.get(year))
       .then((goal) => alive && setState({ key, goal, error: null }))
       .catch((error) => alive && setState((prev) => ({ key, goal: prev?.key === key ? prev.goal : null, error })));
     return () => {
