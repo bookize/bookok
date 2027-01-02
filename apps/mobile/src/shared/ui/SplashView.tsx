@@ -1,70 +1,210 @@
 import { useEffect, useState } from "react";
-import { Animated, Image, Text, View, useWindowDimensions } from "react-native";
+import { AccessibilityInfo, Animated, Easing, Image, Platform, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Path } from "react-native-svg";
+import { COLORS, SITE } from "../lib/site";
 
-/** 네 갈래 반짝이 */
-function Sparkle({ color, size, style }: { color: string; size: number; style: object }) {
-  return (
-    <View style={[{ position: "absolute" }, style]}>
-      <Svg width={size} height={size} viewBox="0 0 24 24" fill={color}>
-        <Path d="M12 0C12.8 7 17 11.2 24 12C17 12.8 12.8 17 12 24C11.2 17 7 12.8 0 12C7 11.2 11.2 7 12 0Z" />
-      </Svg>
-    </View>
-  );
-}
+const EASE_OUT = Easing.bezier(0.16, 1, 0.3, 1);
+const LOGO_SIZE = 88;
+const LOGO_RADIUS = 20;
 
-function Dot({ delay }: { delay: number }) {
-  const [v] = useState(() => new Animated.Value(0.3));
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.delay(delay),
-        Animated.timing(v, { toValue: 1, duration: 350, useNativeDriver: true }),
-        Animated.timing(v, { toValue: 0.3, duration: 350, useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [v, delay]);
-  return <Animated.View className="w-2 h-2 rounded-full bg-cta" style={{ opacity: v }} />;
-}
-
-/** 키즈 SplashScreen 이식: 흰 배경 + 캐릭터 + 로고 락업 + 슬로건 + 로딩 점 */
+/**
+ * 북콕 일반앱 스플래시 (2-A · Light Minimal 확정안, Figma 573:1945)
+ * Quiet Library 톤의 #FDFDFD 배경 + 공식 앱 로고(bookok_b_logo) 중심 미니멀 구성.
+ * app.json의 expo-splash-screen(#FDFDFD, imageWidth: 88)과 규격을 맞춰 전환 시 깜빡임을 없앤다.
+ */
 export default function SplashView() {
-  const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const w = Math.min(width, 480);
-  const charSize = Math.min(w * 0.88, 420);
-  const [enter] = useState(() => new Animated.Value(0));
+  const [logoIn] = useState(() => new Animated.Value(0));
+  const [textIn] = useState(() => new Animated.Value(0));
+  const [footerIn] = useState(() => new Animated.Value(0));
+
   useEffect(() => {
-    Animated.timing(enter, { toValue: 1, duration: 800, useNativeDriver: true }).start();
-  }, [enter]);
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .catch(() => false)
+      .then((reduce) => {
+        if (!active) return;
+        if (reduce) {
+          logoIn.setValue(1);
+          textIn.setValue(1);
+          footerIn.setValue(1);
+          return;
+        }
+        Animated.parallel([
+          Animated.timing(logoIn, {
+            toValue: 1,
+            duration: 320,
+            easing: EASE_OUT,
+            useNativeDriver: true,
+          }),
+          Animated.timing(textIn, {
+            toValue: 1,
+            duration: 360,
+            delay: 120,
+            easing: EASE_OUT,
+            useNativeDriver: true,
+          }),
+          Animated.timing(footerIn, {
+            toValue: 1,
+            duration: 360,
+            delay: 220,
+            easing: EASE_OUT,
+            useNativeDriver: true,
+          }),
+        ]).start();
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [logoIn, textIn, footerIn]);
 
   return (
-    <View className="flex-1 bg-white" accessibilityRole="progressbar" accessibilityLabel="북콕을 불러오는 중">
-      <View className="flex-1 items-center justify-center" style={{ paddingBottom: "6%" }}>
-        <Animated.View style={{ width: charSize, height: charSize, opacity: enter, transform: [{ scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }) }] }}>
-          <Image source={require("../../../assets/images/splash_character.webp")} style={{ width: "100%", height: "100%" }} resizeMode="contain" />
-          <Sparkle color="#FACC15" size={charSize * 0.07} style={{ left: "8%", top: "22%" }} />
-          <Sparkle color="#FACC15" size={charSize * 0.1} style={{ right: "10%", top: "12%" }} />
-          <Sparkle color="#16A34A" size={charSize * 0.05} style={{ right: "6%", top: "46%" }} />
+    <View
+      className="flex-1 bg-surface"
+      accessibilityRole="progressbar"
+      accessibilityLabel="북콕을 불러오는 중"
+    >
+      <View className="flex-1 items-center justify-center" style={{ paddingBottom: "8%" }}>
+        {/* 공식 앱 로고 + 은은한 민트 글로우 */}
+        <Animated.View
+          className="items-center justify-center"
+          style={{
+            width: 148,
+            height: 148,
+            opacity: logoIn,
+            transform: [
+              {
+                scale: logoIn.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.96, 1],
+                }),
+              },
+            ],
+          }}
+        >
+          {/* Ambient soft green aura (iOS/Android/Web 공통 크로스플랫폼 레이어) */}
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              width: 148,
+              height: 148,
+              borderRadius: 74,
+              backgroundColor: "rgba(1, 197, 79, 0.04)",
+            }}
+          />
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              width: 116,
+              height: 116,
+              borderRadius: 58,
+              backgroundColor: "rgba(1, 197, 79, 0.065)",
+            }}
+          />
+
+          {/* Official bookok_b_logo (88x88) */}
+          <View
+            style={{
+              width: LOGO_SIZE,
+              height: LOGO_SIZE,
+              borderRadius: LOGO_RADIUS,
+              backgroundColor: COLORS.aiGreen,
+              ...Platform.select({
+                ios: {
+                  shadowColor: COLORS.aiGreen,
+                  shadowOffset: { width: 0, height: 12 },
+                  shadowOpacity: 0.22,
+                  shadowRadius: 24,
+                },
+                android: {
+                  elevation: 8,
+                },
+                default: {
+                  shadowColor: COLORS.aiGreen,
+                  shadowOffset: { width: 0, height: 12 },
+                  shadowOpacity: 0.22,
+                  shadowRadius: 24,
+                },
+              }),
+            }}
+          >
+            <Image
+              source={require("../../../assets/images/splash-icon.png")}
+              style={{
+                width: LOGO_SIZE,
+                height: LOGO_SIZE,
+                borderRadius: LOGO_RADIUS,
+              }}
+              resizeMode="contain"
+              accessibilityLabel={`${SITE.nameEn} 로고`}
+            />
+          </View>
         </Animated.View>
-        <View className="flex-row items-center" style={{ marginTop: -w * 0.09, gap: w * 0.015 }}>
-          <Image source={require("../../../assets/images/splash_logo.png")} style={{ width: Math.min(w * 0.25, 120), height: Math.min(w * 0.25, 120) }} resizeMode="contain" />
-          <Text className="font-extrabold text-[#01C54F]" style={{ fontSize: Math.min(w * 0.086, 42), lineHeight: Math.min(w * 0.086, 42) }}>
-            북콕
+
+        {/* Wordmark & Minimal Tagline */}
+        <Animated.View
+          className="items-center"
+          style={{
+            marginTop: -6,
+            opacity: textIn,
+            transform: [
+              {
+                translateY: textIn.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [8, 0],
+                }),
+              },
+            ],
+          }}
+        >
+          <Text
+            style={{
+              fontSize: 28,
+              lineHeight: 34,
+              fontWeight: "800",
+              color: "#111827",
+              letterSpacing: -0.7,
+            }}
+          >
+            {SITE.nameEn}
           </Text>
-        </View>
-        <Text className="mt-4 font-bold text-[#6B7280]" style={{ fontSize: Math.max(13, Math.min(w * 0.039, 17)) }}>
-          읽은 책을 기록하는 가장 쉬운 방법
+          <Text
+            style={{
+              marginTop: 8,
+              fontSize: 13.5,
+              lineHeight: 20,
+              fontWeight: "500",
+              color: COLORS.gray500,
+              letterSpacing: -0.2,
+            }}
+          >
+            당신의 AI 독서 에이전트
+          </Text>
+        </Animated.View>
+      </View>
+
+      {/* Quiet bottom brand anchor */}
+      <Animated.View
+        className="absolute inset-x-0 items-center"
+        style={{
+          bottom: Math.max(insets.bottom + 24, 36),
+          opacity: footerIn,
+        }}
+      >
+        <Text
+          style={{
+            fontSize: 11.5,
+            fontWeight: "500",
+            color: COLORS.gray400,
+            letterSpacing: 0.7,
+          }}
+        >
+          bookok.kr
         </Text>
-      </View>
-      <View className="absolute inset-x-0 flex-row justify-center gap-2" style={{ bottom: insets.bottom + 40 }}>
-        {[0, 1, 2].map((i) => (
-          <Dot key={i} delay={i * 160} />
-        ))}
-      </View>
+      </Animated.View>
     </View>
   );
 }
