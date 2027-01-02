@@ -9,9 +9,13 @@ import { ToastProvider } from "@/shared/ui";
 import RestoreAccountGate from "@/features/account/RestoreAccountGate";
 import ConsentGate from "@/features/consent/ConsentGate";
 
-export const unstable_settings = { initialRouteName: "splash" };
-
-/** 앱은 항상 스플래시에서 시작한다(웹에서 "/" 로 열려도 한 번 스플래시를 거친다). */
+/**
+ * 앱은 항상 스플래시에서 시작한다(웹에서 "/" 로 열려도 한 번 스플래시를 거친다).
+ *
+ * 이 레이아웃에 unstable_settings(anchor/initialRouteName)로 "splash"를 지정하면 안 된다.
+ * 콜드 스타트 때 앵커가 스택 맨 아래에 깔려 [splash, (tabs)]가 되고, 홈에서 Android 뒤로 가기를 누르면
+ * 타이머가 이미 끝난 스플래시로 돌아가 갇힌다. 앵커 없이 replace만 써서 스택을 한 장([(tabs)])으로 유지한다.
+ */
 function SplashGate() {
   const router = useRouter();
   const pathname = usePathname();
